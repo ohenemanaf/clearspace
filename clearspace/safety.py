@@ -1,0 +1,152 @@
+"""Safety guards: symlink/junction blocking, protected paths, non-overwrite paths, and deduplication."""
+
+from __future__ import annotations
+
+import os
+import stat
+from collections.abc import Iterable
+from pathlib import Path
+
+from clearspace.config import DEFAULT_STORAGE_DIR
+
+FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
+
+_SYSTEM_ROOT_DIR_NAMES = {
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "recovery",
+    "$recycle.bin",
+    "system volume information",
+    "$windows.~bt",
+    "$winreagent",
+    "perflogs",
+    "boot",
+    "msocache",
+}
+
+_PROTECTED_RELATIVE_APPDATA_SUBPATHS = (
+    ("appdata", "local", "programs"),
+    ("appdata", "local", "microsoft"),
+    ("appdata", "roaming", "microsoft"),
+    ("appdata", "local", "packages"),
+)
+
+
+def normalize_path_key(path: Path | str) -> str:
+    """Return a normalized, case-insensitive absolute path key for Windows."""
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def is_symlink_or_junction(path: Path | str) -> bool:
+    """Return True if path is a symlink or a Windows NTFS reparse point/junction."""
+    p_str = str(path)
+    try:
+        if os.path.islink(p_str):
+            return True
+        st = os.lstat(p_str)
+        attrs = getattr(st, "st_file_attributes", 0)
+        if attrs and (attrs & FILE_ATTRIBUTE_REPARSE_POINT):
+            return True
+        if stat.S_ISLNK(st.st_mode):
+            return True
+    except OSError:
+        # If metadata cannot be inspected safely, treat cautiously as non-link
+        # unless os.scandir caller handles the error directly.
+        return False
+    return False
+
+
+def _is_same_or_child(path_norm: str, base_norm: str) -> bool:
+    base_clean = base_norm.rstrip("\\/")
+    if path_norm == base_clean:
+        return True
+    return path_norm.startswith(base_clean + os.sep)
+
+
+def is_protected_path(path: Path | str) -> bool:
+    """Return True if path is a drive root, Windows/system folder, or ClearSpace internal dir."""
+    raw = os.path.abspath(str(path))
+    norm = os.path.normcase(raw)
+    p = Path(raw)
+
+    # Block bare drive roots (e.g., C:\, D:\)
+    if p.parent == p or raw.rstrip("\\/") == p.drive.rstrip("\\/").lower():
+        return True
+
+    # Block ClearSpace's own storage / DB / quarantine directory
+    if _is_same_or_child(norm, normalize_path_key(DEFAULT_STORAGE_DIR)):
+        return True
+
+    # Block top-level Windows / system directories on any drive
+    parts = [part.lower() for part in p.parts]
+    if len(parts) >= 2:
+        # parts[0] is typically "c:\\"
+        top_folder = parts[1].rstrip("\\/")
+        if top_folder in _SYSTEM_ROOT_DIR_NAMES:
+            return True
+
+    # Block protected AppData application folders
+    lower_parts = tuple(part.lower() for part in p.parts)
+    for rel in _PROTECTED_RELATIVE_APPDATA_SUBPATHS:
+        rel_len = len(rel)
+        for i in range(len(lower_parts) - rel_len + 1):
+            if lower_parts[i : i + rel_len] == rel:
+                return True
+
+    return False
+
+
+def is_system_or_personal_protected_for_auto_cleanup(path: Path | str) -> bool:
+    """Return True if a file should never be treated as an automatic cleanup candidate."""
+    if is_protected_path(path) or is_symlink_or_junction(path):
+        return True
+
+    p = Path(os.path.abspath(str(path)))
+    lower_parts = [part.lower() for part in p.parts]
+
+    # Never auto-clean files inside .git, AppData (except Temp), or system dirs
+    if ".git" in lower_parts:
+        return True
+    if "appdata" in lower_parts and "temp" not in lower_parts:
+        return True
+
+    # Block personal document types from heuristic/general auto-cleanup flags
+    # (Users can still manually organize or remove duplicates they explicitly choose.)
+    personal_doc_exts = {".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".pdf", ".odt", ".txt", ".md"}
+    if p.suffix.lower() in personal_doc_exts and "temp" not in lower_parts:
+        return True
+
+    return False
+
+
+def unique_destination_path(dest: Path, reserved: set[str] | None = None) -> Path:
+    """Return a destination path that does not exist and is not in `reserved`."""
+    candidate = dest
+    stem = dest.stem
+    suffix = dest.suffix
+    parent = dest.parent
+    counter = 1
+
+    def _is_taken(p: Path) -> bool:
+        if p.exists() or is_symlink_or_junction(p):
+            return True
+        if reserved is not None and normalize_path_key(p) in reserved:
+            return True
+        return False
+
+    while _is_taken(candidate):
+        candidate = parent / f"{stem} ({counter}){suffix}"
+        counter += 1
+    return candidate
+
+
+def calculate_recoverable_bytes(paths_and_sizes: Iterable[tuple[Path | str, int]]) -> int:
+    """Sum file sizes keyed by normalized path so overlapping categories never double-count."""
+    seen: dict[str, int] = {}
+    for path, size in paths_and_sizes:
+        key = normalize_path_key(path)
+        if key not in seen:
+            seen[key] = max(0, int(size))
+    return sum(seen.values())

@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClearSpace — Storage &amp; File Organization</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L4 7.5V16.5L12 21L20 16.5V7.5L12 3Z" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="white" stroke-width="1.7" stroke-linejoin="round" opacity="0.88"/>
+            <circle cx="12" cy="12" r="2.2" fill="white"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">ClearSpace</div>
+          <div class="brand-sub" id="brand-version">Storage Assistant · v2.0</div>
+        </div>
+      </div>
+
+      <!-- Ctrl+K Command Palette Trigger -->
+      <button class="cmd-trigger" id="btn-open-palette" title="Quick Jump &amp; Search (Ctrl+K)">
+        <span data-icon="search"></span>
+        <span>Quick jump…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
+      <div class="demo-banner hidden" id="demo-pill">
+        <span class="pulse-dot"></span>
+        <span>Demo Sandbox Active</span>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-item active" data-route="dashboard">
+          <span class="nav-icon" data-icon="layout-dashboard"></span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-route="search">
+          <span class="nav-icon" data-icon="search"></span>
+          <span>Instant Search</span>
+          <span class="nav-badge hidden" id="nav-search-badge">0</span>
+        </button>
+        <button class="nav-item" data-route="analyzer">
+          <span class="nav-icon" data-icon="hard-drive"></span>
+          <span>Storage Analyzer</span>
+        </button>
+        <button class="nav-item" data-route="duplicates">
+          <span class="nav-icon" data-icon="copy"></span>
+          <span>Duplicate Finder</span>
+          <span class="nav-badge hidden" id="nav-dup-badge">0</span>
+        </button>
+        <button class="nav-item" data-route="organizer">
+          <span class="nav-icon" data-icon="folder-kanban"></span>
+          <span>Folder Organizer</span>
+        </button>
+        <button class="nav-item" data-route="recovery">
+          <span class="nav-icon" data-icon="sparkles"></span>
+          <span>Space Recovery</span>
+          <span class="nav-badge hidden" id="nav-rec-badge">0</span>
+        </button>
+        <button class="nav-item" data-route="activity">
+          <span class="nav-icon" data-icon="history"></span>
+          <span>Recovery &amp; Activity</span>
+          <span class="nav-badge subtle hidden" id="nav-q-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-label">WORKSPACE MODE</div>
+        <div class="segmented full" id="mode-switch">
+          <button class="seg-btn active" data-mode="computer">My Computer</button>
+          <button class="seg-btn" data-mode="demo">Demo</button>
+        </div>
+        <button class="sidebar-link-btn" id="btn-reset-demo">
+          <span data-icon="flask-conical"></span>
+          <span>Create / Reset Demo Folder</span>
+        </button>
+
+        <div class="theme-row">
+          <span class="theme-label">Appearance</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <button class="icon-btn" id="btn-open-settings" title="Settings &amp; Rules">
+              <span data-icon="settings"></span>
+            </button>
+            <div class="segmented compact" id="theme-switch">
+              <button class="seg-btn active" data-theme="Light" title="Light theme">
+                <span data-icon="sun"></span>
+              </button>
+              <button class="seg-btn" data-theme="Dark" title="Dark theme">
+                <span data-icon="moon"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- Live global progress bar -->
+      <div class="scan-banner hidden" id="scan-banner">
+        <div class="scan-banner-top">
+          <div class="scan-banner-left">
+            <span class="spinner"></span>
+            <div>
+              <div class="scan-phase" id="scan-phase">Scanning files…</div>
+              <div class="scan-detail" id="scan-detail">Preparing read-only scan…</div>
+            </div>
+          </div>
+          <button class="btn btn-danger-ghost btn-sm" id="btn-cancel-scan">Cancel</button>
+        </div>
+        <div class="progress-track slim">
+          <div class="progress-fill indeterminate" id="scan-progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- View 1: Overview Dashboard -->
+      <section class="view active" id="view-dashboard">
+        <header class="page-header">
+          <div>
+            <h1>Overview</h1>
+            <p class="page-sub" id="dash-subtitle">Read-only inspection of your storage, duplicates, and cleanup opportunities.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary btn-lg" data-goto="search" id="btn-dash-search">
+              <span data-icon="search"></span>
+              <span>Search Files</span>
+            </button>
+            <button class="btn btn-primary btn-lg" id="btn-scan-computer">
+              <span data-icon="sparkles"></span>
+              <span id="scan-btn-label">Scan Computer</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Multi-Drive Selector Pills + Cached Badge -->
+        <div class="drive-row">
+          <div class="drive-pills" id="drive-pills"></div>
+          <span class="pill neutral hidden" id="cached-badge">Cached</span>
+        </div>
+
+        <!-- Dynamic Smart Insights Strip -->
+        <div class="insights-strip hidden" id="insights-strip"></div>
+
+        <!-- Hero Drive Card -->
+        <div class="card hero-card">
+          <div class="hero-ring-wrap">
+            <svg class="donut" width="136" height="136" viewBox="0 0 136 136" aria-hidden="true">
+              <circle class="donut-track" cx="68" cy="68" r="54" stroke-width="14" fill="none" />
+              <circle class="donut-fill" id="drive-donut" cx="68" cy="68" r="54" stroke-width="14" fill="none"
+                stroke-linecap="round" stroke-dasharray="339.292" stroke-dashoffset="339.292"
+                transform="rotate(-90 68 68)" />
+            </svg>
+            <div class="donut-center">
+              <div class="donut-pct" id="drive-pct">0%</div>
+              <div class="donut-cap">used</div>
+            </div>
+          </div>
+
+          <div class="hero-body">
+            <div class="hero-top-row">
+              <div>
+                <div class="hero-title-row">
+                  <h2 id="drive-title">Local Disk (C:)</h2>
+                  <span class="pill" id="drive-health-pill">Checking…</span>
+                </div>
+                <p class="hero-sub" id="drive-summary-text">Reading drive capacity…</p>
+              </div>
+              <div class="hero-free-box">
+                <div class="hero-free-val" id="drive-free-val">—</div>
+                <div class="hero-free-lbl">Available Space</div>
+              </div>
+            </div>
+
+            <div class="hero-stats-grid">
+              <div class="mini-stat">
+                <span class="mini-lbl">Total Capacity</span>
+                <span class="mini-val" id="drive-total-val">—</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-lbl">Used Storage</span>
+                <span class="mini-val" id="drive-used-val">—</span>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-lbl">Available</span>
+                <span class="mini-val accent-green" id="drive-avail-val">—</span>
+              </div>
+              <div class="mini-stat spark-card" id="spark-box">
+                <span class="mini-lbl">Free Space Trend</span>
+                <div class="spark-wrap" id="drive-sparkline"><span class="muted" style="font-size:11px">Run scans to track</span></div>
+              </div>
+            </div>
+
+            <!-- macOS-style multi-segment category bar -->
+            <div class="segment-wrap">
+              <div class="segment-bar" id="hero-category-bar"></div>
+              <div class="segment-legend" id="hero-category-legend"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Analytics Row: Area Chart + Mounted Drives Comparison -->
+        <div class="charts-row-2">
+          <div class="card panel chart-panel">
+            <div class="panel-header">
+              <h3>Storage History</h3>
+              <div class="segmented compact" id="history-chart-mode">
+                <button class="seg-btn active" data-hmode="free">Free Space</button>
+                <button class="seg-btn" data-hmode="recoverable">Recoverable</button>
+              </div>
+            </div>
+            <div class="chart-box" id="dash-area-chart"></div>
+          </div>
+
+          <div class="card panel chart-panel">
+            <div class="panel-header">
+              <h3>Drive Comparison</h3>
+              <span class="muted" style="font-size:11.5px">Click a drive to inspect</span>
+            </div>
+            <div class="chart-box" id="dash-drives-chart"></div>
+          </div>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="kpi-grid">
+          <button class="card kpi-card" data-goto="duplicates">
+            <div class="kpi-icon amber" data-icon="copy"></div>
+            <div class="kpi-content">
+              <div class="kpi-label">Duplicate Files</div>
+              <div class="kpi-value" id="kpi-dup-val">—</div>
+              <div class="kpi-caption" id="kpi-dup-cap">Run a scan to inspect</div>
+            </div>
+          </button>
+
+          <button class="card kpi-card" data-goto="analyzer">
+            <div class="kpi-icon purple" data-icon="file-box"></div>
+            <div class="kpi-content">
+              <div class="kpi-label">Large Files</div>
+              <div class="kpi-value" id="kpi-large-val">—</div>
+              <div class="kpi-caption" id="kpi-large-cap">&gt;= 50 MB in user folders</div>
+            </div>
+          </button>
+
+          <button class="card kpi-card" data-goto="recovery">
+            <div class="kpi-icon green" data-icon="sparkles"></div>
+            <div class="kpi-content">
+              <div class="kpi-label">Recoverable Space</div>
+              <div class="kpi-value" id="kpi-rec-val">—</div>
+              <div class="kpi-caption" id="kpi-rec-cap">De-duplicated estimate</div>
+            </div>
+          </button>
+
+          <button class="card kpi-card" data-goto="analyzer">
+            <div class="kpi-icon blue" data-icon="files"></div>
+            <div class="kpi-content">
+              <div class="kpi-label">Files Scanned</div>
+              <div class="kpi-value" id="kpi-files-val">—</div>
+              <div class="kpi-caption" id="kpi-files-cap">No scan yet</div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="section-row">
+          <h3 class="section-title">Quick Actions</h3>
+        </div>
+        <div class="quick-grid">
+          <button class="card quick-tile" data-goto="analyzer">
+            <div class="quick-icon blue" data-icon="hard-drive"></div>
+            <div class="quick-title">Storage Analyzer</div>
+            <div class="quick-sub">Visual map, folders, files &amp; types</div>
+          </button>
+          <button class="card quick-tile" data-goto="duplicates">
+            <div class="quick-icon amber" data-icon="copy"></div>
+            <div class="quick-title">Duplicate Finder</div>
+            <div class="quick-sub">SHA-256 &amp; cross-folder compare</div>
+          </button>
+          <button class="card quick-tile" data-goto="organizer">
+            <div class="quick-icon teal" data-icon="folder-kanban"></div>
+            <div class="quick-title">Folder Organizer</div>
+            <div class="quick-sub">Tidy Downloads, Desktop &amp; Docs</div>
+          </button>
+          <button class="card quick-tile" data-goto="recovery">
+            <div class="quick-icon green" data-icon="sparkles"></div>
+            <div class="quick-title">Space Recovery</div>
+            <div class="quick-sub">Temp files, installers &amp; dev caches</div>
+          </button>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="card panel">
+          <div class="panel-header">
+            <h3>Recent Activity</h3>
+            <button class="btn btn-ghost btn-sm" data-goto="activity">View All</button>
+          </div>
+          <div id="dash-activity-list" class="activity-list"></div>
+        </div>
+      </section>
+
+      <!-- View: Instant File Search (SQLite FTS5 Trigram) -->
+      <section class="view" id="view-search">
+        <header class="page-header">
+          <div>
+            <h1>Instant Search</h1>
+            <p class="page-sub" id="search-sub">Find files and folders across C: and D: in milliseconds — no more waiting on File Explorer.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="btn-index-custom">
+              <span data-icon="folder-open"></span>
+              <span>Index Folder…</span>
+            </button>
+            <button class="btn btn-primary" id="btn-build-index">
+              <span data-icon="refresh-cw"></span>
+              <span id="build-index-label">Build Fast Index</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Spotlight Search Bar -->
+        <div class="card spotlight-bar">
+          <span class="spot-icon" data-icon="search"></span>
+          <input id="instant-search-input" type="text" placeholder="Type any filename, folder, or ext:pdf…  (e.g. budget, screenshot, ext:mp4)" autocomplete="off" />
+          <span class="speed-pill hidden" id="search-speed-pill">0 ms</span>
+          <button class="icon-btn hidden" id="btn-search-clear" title="Clear search">
+            <span data-icon="x"></span>
+          </button>
+        </div>
+
+        <!-- Index Status Strip -->
+        <div class="search-meta-bar">
+          <div id="search-index-status" class="muted">Not indexed yet — click <strong>Build Fast Index</strong> once for instant searches.</div>
+          <select class="select compact" id="search-sort">
+            <option value="relevance">Sort: Relevance</option>
+            <option value="size">Sort: Largest</option>
+            <option value="mtime">Sort: Recently Modified</option>
+            <option value="name">Sort: Name (A–Z)</option>
+          </select>
+        </div>
+
+        <!-- Drive & Category Filters -->
+        <div class="search-filters">
+          <div class="pill-filters" id="search-drive-filters"></div>
+          <div class="pill-filters" id="search-cat-filters"></div>
+        </div>
+
+        <!-- Results Table -->
+        <div class="card table-card">
+          <div class="table-wrap" id="search-results-wrap"></div>
+        </div>
+      </section>
+
+      <!-- View 2: Storage Analyzer -->
+      <section class="view" id="view-analyzer">
+        <header class="page-header">
+          <div>
+            <h1>Storage Analyzer</h1>
+            <p class="page-sub" id="analyzer-sub">Explore where your disk space goes by visual map, folder, file size, and extension.</p>
+          </div>
+          <div class="header-actions">
+            <select class="select" id="analyzer-scope">
+              <option value="default">Default User Folders</option>
+              <option value="custom">Choose Custom Folder…</option>
+            </select>
+            <button class="btn btn-primary" id="btn-analyzer-scan">
+              <span data-icon="search"></span>
+              <span>Scan Storage</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="split-grid">
+          <div class="card panel">
+            <div class="panel-header"><h3>Storage by Category</h3></div>
+            <div id="analyzer-categories" class="cat-bars"></div>
+          </div>
+          <div class="card panel">
+            <div class="panel-header"><h3>Top File Types</h3></div>
+            <div id="analyzer-extensions" class="ext-list"></div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented" id="analyzer-tabs">
+            <button class="seg-btn active" data-tab="files">Largest Files</button>
+            <button class="seg-btn" data-tab="folders">Largest Folders</button>
+            <button class="seg-btn" data-tab="map">Visual Map</button>
+            <button class="seg-btn" data-tab="graphs">Graphs</button>
+            <button class="seg-btn" data-tab="types">File Types</button>
+          </div>
+          <div class="toolbar-right" id="analyzer-table-controls">
+            <div class="search-wrap">
+              <span data-icon="search"></span>
+              <input class="input" id="analyzer-search" type="text" placeholder="Filter by name or path…" />
+            </div>
+            <select class="select compact" id="analyzer-sort">
+              <option value="size">Sort: Size</option>
+              <option value="name">Sort: Name</option>
+              <option value="mtime">Sort: Modified</option>
+            </select>
+            <button class="btn btn-secondary btn-sm" id="btn-sort-dir">↓ Desc</button>
+          </div>
+        </div>
+
+        <div class="card table-card" id="analyzer-table-card">
+          <div class="table-wrap" id="analyzer-table-wrap"></div>
+          <div class="pagination-bar">
+            <span class="muted" id="analyzer-page-info">No scan results yet</span>
+            <div class="pagination-btns">
+              <button class="btn btn-secondary btn-sm" id="btn-page-prev" disabled>Previous</button>
+              <button class="btn btn-secondary btn-sm" id="btn-page-next" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Treemap Card -->
+        <div class="card panel hidden" id="analyzer-map-card">
+          <div class="map-top">
+            <div class="breadcrumbs" id="map-breadcrumbs"></div>
+            <span class="muted" id="map-total-lbl">0 B</span>
+          </div>
+          <div class="treemap-grid" id="treemap-grid"></div>
+          <div class="junctions-box hidden" id="map-junctions-box"></div>
+        </div>
+
+        <!-- Interactive Graphs Tab -->
+        <div class="graphs-dashboard hidden" id="analyzer-graphs-card">
+          <div class="charts-row-2">
+            <div class="card panel chart-panel">
+              <div class="panel-header">
+                <h3>Category &amp; Extension Sunburst</h3>
+                <span class="muted" style="font-size:11.5px">Hover arc · click to filter</span>
+              </div>
+              <div class="sunburst-layout" id="chart-sunburst"></div>
+            </div>
+            <div class="card panel chart-panel">
+              <div class="panel-header">
+                <h3>Top Folders by Size</h3>
+                <span class="muted" style="font-size:11.5px">Click bar to drill in</span>
+              </div>
+              <div class="hbar-chart" id="chart-top-folders"></div>
+            </div>
+          </div>
+
+          <div class="charts-row-2">
+            <div class="card panel chart-panel">
+              <div class="panel-header">
+                <h3>File Age Distribution</h3>
+                <span class="muted" style="font-size:11.5px">Space used by last modified date</span>
+              </div>
+              <div class="col-chart" id="chart-age"></div>
+            </div>
+            <div class="card panel chart-panel">
+              <div class="panel-header">
+                <h3>File Size Tiers</h3>
+                <span class="muted" style="font-size:11.5px">Storage split by individual file size</span>
+              </div>
+              <div class="col-chart" id="chart-size"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 3: Duplicate Finder -->
+      <section class="view" id="view-duplicates">
+        <header class="page-header">
+          <div>
+            <h1>Duplicate Finder</h1>
+            <p class="page-sub">Grouped by size and confirmed with full SHA-256 hashing. Original copies are never auto-selected.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-secondary" id="btn-dup-compare">
+              <span data-icon="folder-open"></span>
+              <span>Compare Two Folders</span>
+            </button>
+            <button class="btn btn-primary" id="btn-dup-scan">
+              <span data-icon="copy"></span>
+              <span>Find Duplicates</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="card info-bar">
+          <div class="info-bar-left" id="dup-summary-text">No duplicate scan completed yet.</div>
+          <div class="info-bar-actions">
+            <button class="btn btn-secondary btn-sm" id="btn-dup-keep-oldest">Keep Oldest</button>
+            <button class="btn btn-secondary btn-sm" id="btn-dup-keep-newest">Keep Newest</button>
+            <button class="btn btn-secondary btn-sm" id="btn-dup-keep-shortest">Keep Shortest Path</button>
+            <button class="btn btn-ghost btn-sm" id="btn-dup-clear">Clear</button>
+          </div>
+        </div>
+
+        <div id="dup-groups-list" class="dup-groups"></div>
+      </section>
+
+      <!-- View 4: Folder Organizer -->
+      <section class="view" id="view-organizer">
+        <header class="page-header">
+          <div>
+            <h1>Folder Organizer</h1>
+            <p class="page-sub">Sort loose top-level files into clean category folders. Every move is previewed and fully reversible.</p>
+          </div>
+        </header>
+
+        <div class="card org-controls">
+          <div class="org-controls-left">
+            <div class="segmented" id="org-target-seg">
+              <button class="seg-btn active" data-target="Downloads">Downloads</button>
+              <button class="seg-btn" data-target="Desktop">Desktop</button>
+              <button class="seg-btn" data-target="Documents">Documents</button>
+              <button class="seg-btn" data-target="Custom">Custom…</button>
+            </div>
+            <span class="org-path" id="org-target-path">—</span>
+          </div>
+          <button class="btn btn-primary" id="btn-org-preview">
+            <span data-icon="sparkles"></span>
+            <span>Generate Preview</span>
+          </button>
+        </div>
+
+        <div class="chip-row" id="org-category-chips"></div>
+
+        <div class="card table-card">
+          <div class="table-wrap" id="org-preview-wrap"></div>
+        </div>
+      </section>
+
+      <!-- View 5: Space Recovery -->
+      <section class="view" id="view-recovery">
+        <header class="page-header">
+          <div>
+            <h1>Space Recovery</h1>
+            <p class="page-sub">Safely identify temporary files, old installers, large unused downloads, duplicate copies, and dev caches.</p>
+          </div>
+          <button class="btn btn-primary" id="btn-rec-scan">
+            <span data-icon="sparkles"></span>
+            <span>Analyze Recoverable Space</span>
+          </button>
+        </header>
+
+        <div class="card rec-hero rec-hero-charts">
+          <div class="rec-donut-wrap" id="rec-donut-chart"></div>
+          <div class="rec-hero-left">
+            <div class="eyebrow">ESTIMATED RECOVERABLE (DE-DUPLICATED)</div>
+            <div class="rec-hero-value" id="rec-total-val">0 B</div>
+            <div class="rec-hero-sub" id="rec-total-sub">Run analysis to inspect safe cleanup candidates</div>
+            <div class="rec-legend" id="rec-donut-legend"></div>
+          </div>
+          <div class="shield-chip">
+            <span data-icon="shield-check"></span>
+            <div>
+              <strong>Protected by design</strong>
+              <span>Windows, Program Files, AppData, and personal documents are never auto-deleted.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Opt-In Dev & App Caches -->
+        <div class="card panel cache-panel" id="dev-cache-section">
+          <div class="panel-header">
+            <div style="display:flex;align-items:center;gap:10px">
+              <h3>Dev &amp; App Caches</h3>
+              <span class="pill neutral" id="dev-cache-total-pill">Opt-in</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-refresh-caches">
+              <span data-icon="refresh-cw"></span>
+              <span>Scan Caches</span>
+            </button>
+          </div>
+          <div class="cache-grid" id="dev-cache-grid"></div>
+        </div>
+
+        <div class="toolbar wrap">
+          <div class="pill-filters" id="rec-filters"></div>
+          <div class="toolbar-right">
+            <button class="btn btn-secondary btn-sm" id="btn-rec-select-visible">Select Visible</button>
+            <button class="btn btn-ghost btn-sm" id="btn-rec-clear">Clear</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap" id="rec-table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- View 6: Recovery & Activity -->
+      <section class="view" id="view-activity">
+        <header class="page-header">
+          <div>
+            <h1>Recovery &amp; Activity</h1>
+            <p class="page-sub">Restore quarantined files or whole batches, undo folder organization, and inspect your SQLite audit trail.</p>
+          </div>
+          <button class="btn btn-secondary" id="btn-activity-refresh">
+            <span data-icon="refresh-cw"></span>
+            <span>Refresh</span>
+          </button>
+        </header>
+
+        <div class="callout info">
+          <span data-icon="info"></span>
+          <span>
+            Quarantined files and organized moves can be restored directly below (individually or by entire batch) with full path preservation.
+            Items sent to the Windows Recycle Bin can be restored from the Recycle Bin until it is emptied.
+            Permanently deleted files cannot always be recovered.
+          </span>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented" id="activity-tabs">
+            <button class="seg-btn active" data-tab="quarantine">Quarantine &amp; Restorable Moves</button>
+            <button class="seg-btn" data-tab="history">Activity History</button>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap" id="activity-content-wrap"></div>
+        </div>
+      </section>
+
+      <!-- Floating Bottom Action Dock -->
+      <div class="floating-dock hidden" id="floating-dock">
+        <div class="dock-info">
+          <span class="dock-count" id="dock-summary">0 selected</span>
+        </div>
+        <div class="dock-actions" id="dock-actions"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Ctrl+K Command Palette Modal -->
+  <div class="modal-backdrop hidden" id="palette-modal" role="dialog" aria-modal="true">
+    <div class="modal modal-palette">
+      <div class="palette-input-row">
+        <span data-icon="search"></span>
+        <input id="palette-input" type="text" placeholder="Jump to a view, run a command, or search scanned files…" autocomplete="off" />
+        <kbd>Esc</kbd>
+      </div>
+      <div class="palette-results" id="palette-results"></div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="confirm-title">Confirm Action</h3>
+        <button class="icon-btn" id="confirm-close" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <p class="modal-desc" id="confirm-desc"></p>
+      <div class="modal-file-list" id="confirm-file-list"></div>
+      <div class="callout" id="confirm-note"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="confirm-cancel">Cancel</button>
+        <button class="btn btn-primary" id="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom File Preview Modal -->
+  <div class="modal-backdrop hidden" id="preview-modal" role="dialog" aria-modal="true">
+    <div class="modal modal-preview">
+      <div class="modal-header">
+        <h3 id="preview-title">File Preview</h3>
+        <button class="icon-btn" id="preview-close" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="preview-meta" id="preview-meta"></div>
+      <div class="preview-body" id="preview-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="preview-reveal">
+          <span data-icon="folder-open"></span>
+          <span>Reveal in Explorer</span>
+        </button>
+        <button class="btn btn-secondary" id="preview-done">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Side-by-Side Duplicate Image Compare Modal -->
+  <div class="modal-backdrop hidden" id="compare-modal" role="dialog" aria-modal="true">
+    <div class="modal modal-compare">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h3>Side-by-Side Image Compare</h3>
+          <span class="pill green" id="compare-verdict">SHA-256 Match</span>
+        </div>
+        <button class="icon-btn" id="compare-close" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="compare-grid" id="compare-grid"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="compare-done">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Rules Modal -->
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true">
+    <div class="modal modal-settings">
+      <div class="modal-header">
+        <h3>Settings &amp; Rules</h3>
+        <button class="icon-btn" id="settings-close" aria-label="Close">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="settings-form">
+        <label class="setting-row">
+          <div>
+            <div class="setting-title">Large File Threshold</div>
+            <div class="setting-desc">Files above this size are flagged as Large Files (My Computer mode).</div>
+          </div>
+          <select class="select compact" id="set-large-mb">
+            <option value="25">25 MB</option>
+            <option value="50">50 MB</option>
+            <option value="100">100 MB</option>
+            <option value="250">250 MB</option>
+            <option value="500">500 MB</option>
+          </select>
+        </label>
+
+        <label class="setting-row">
+          <div>
+            <div class="setting-title">Unused Download Age</div>
+            <div class="setting-desc">Flag large Downloads older than this many days in Space Recovery.</div>
+          </div>
+          <select class="select compact" id="set-old-days">
+            <option value="14">14 days</option>
+            <option value="30">30 days</option>
+            <option value="60">60 days</option>
+            <option value="90">90 days</option>
+          </select>
+        </label>
+
+        <label class="setting-row">
+          <div>
+            <div class="setting-title">Organize by Month (YYYY-MM)</div>
+            <div class="setting-desc">Place organized files inside dated subfolders like <code>Documents\2026-12\</code>.</div>
+          </div>
+          <input type="checkbox" class="chk" id="set-by-date" />
+        </label>
+
+        <div class="setting-col">
+          <div class="setting-title">Organizer Ignore Extensions</div>
+          <div class="setting-desc">Comma-separated extensions to leave untouched when organizing.</div>
+          <input class="input" id="set-ignore-exts" type="text" placeholder=".lnk, .url, .crdownload, .part" />
+        </div>
+
+        <div class="setting-row" style="border-bottom:0;padding-bottom:0">
+          <div>
+            <div class="setting-title">Persistent Scan Cache</div>
+            <div class="setting-desc">ClearSpace saves your last scan in SQLite for instant startup.</div>
+          </div>
+          <button class="btn btn-danger-ghost btn-sm" id="btn-clear-cache">Clear Cache</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="settings-cancel">Cancel</button>
+        <button class="btn btn-primary" id="settings-save">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Glass Chart Tooltip -->
+  <div class="chart-tooltip hidden" id="chart-tooltip"></div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toast-stack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
