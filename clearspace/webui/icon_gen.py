@@ -15,7 +15,13 @@ else:
 
 def ensure_app_icon(out_path: Path | None = None) -> Path:
     dest = Path(out_path) if out_path else ICON_PATH
-    if dest.exists() and dest.stat().st_size > 0:
+    png_dest = dest.with_suffix(".png")
+    if (
+        dest.exists()
+        and dest.stat().st_size > 0
+        and png_dest.exists()
+        and png_dest.stat().st_size > 0
+    ):
         return dest
 
     size = 256

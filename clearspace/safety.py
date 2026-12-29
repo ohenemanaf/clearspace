@@ -72,9 +72,7 @@ _MACOS_SYSTEM_ROOTS = {
     "usr",
     "bin",
     "sbin",
-    "private",
     "etc",
-    "var",
     "dev",
     "cores",
     "opt",
@@ -95,12 +93,53 @@ _MACOS_PROTECTED_HOME_LIBRARY_SUBDIRS = {
 }
 
 
+def _is_windows_drive_path(raw: str) -> bool:
+    return (
+        len(raw) >= 2
+        and raw[0].isalpha()
+        and raw[1] == ":"
+        and (len(raw) == 2 or raw[2] in ("\\", "/"))
+    )
+
+
+def is_protected_windows_path(path: Path | str) -> bool:
+    """Return True if a Windows drive path points to a drive root or protected OS folder."""
+    raw = str(path)
+    if not _is_windows_drive_path(raw):
+        return False
+    remainder = raw[2:]
+    win_parts = tuple(part.lower() for part in remainder.replace("\\", "/").split("/") if part)
+    if not win_parts:
+        return True
+    if win_parts[0] in _SYSTEM_ROOT_DIR_NAMES:
+        return True
+    for rel in _PROTECTED_RELATIVE_APPDATA_SUBPATHS:
+        rel_len = len(rel)
+        for i in range(len(win_parts) - rel_len + 1):
+            if win_parts[i : i + rel_len] == rel:
+                return True
+    return False
+
+
 def is_protected_macos_path(path: Path | str) -> bool:
     """Return True if path points to a protected macOS system or user Library folder."""
     raw = str(path)
     # Handle POSIX-style macOS paths even when tested on Windows
     parts = [part.lower() for part in raw.replace("\\", "/").split("/") if part]
     if not parts:
+        return True
+    # Allow user temporary directories on macOS (/tmp/<...>, /private/tmp/<...>, /var/folders/<...>, /private/var/folders/<...>)
+    if parts[0] == "tmp":
+        return len(parts) < 2
+    if parts[0] == "private":
+        if len(parts) >= 3 and parts[1] == "tmp":
+            return False
+        if len(parts) >= 4 and parts[1] == "var" and parts[2] == "folders":
+            return False
+        return True
+    if parts[0] == "var":
+        if len(parts) >= 3 and parts[1] == "folders":
+            return False
         return True
     if parts[0] in _MACOS_SYSTEM_ROOTS:
         return True
@@ -119,6 +158,8 @@ def is_protected_path(path: Path | str) -> bool:
     if raw_input.startswith("/") and not raw_input.startswith("//"):
         if is_protected_macos_path(raw_input):
             return True
+    if _is_windows_drive_path(raw_input) and is_protected_windows_path(raw_input):
+        return True
 
     raw = os.path.abspath(raw_input)
     norm = os.path.normcase(raw)

@@ -43,8 +43,26 @@ class TestSafety(unittest.TestCase):
         self.assertTrue(is_protected_macos_path("/Volumes"))
         self.assertTrue(is_protected_macos_path("/Users/alex/Library/Application Support/Slack"))
         self.assertTrue(is_protected_macos_path("/Users/alex/Library/Keychains"))
+        self.assertTrue(is_protected_macos_path("/var"))
+        self.assertTrue(is_protected_macos_path("/var/db"))
+        self.assertTrue(is_protected_macos_path("/var/folders"))
+        self.assertTrue(is_protected_macos_path("/private/etc/hosts"))
+        self.assertTrue(is_protected_macos_path("/private/var/db"))
+        self.assertTrue(is_protected_macos_path("/private/var/folders"))
+        self.assertTrue(is_protected_path("/var"))
+        self.assertTrue(is_protected_path("/var/db"))
+        self.assertTrue(is_protected_path("/var/folders"))
+        self.assertTrue(is_protected_path("/private/etc/hosts"))
+        self.assertTrue(is_protected_path("/private/var/db"))
+        self.assertTrue(is_protected_path("/private/var/folders"))
         self.assertFalse(is_protected_macos_path("/Users/alex/Downloads/report.pdf"))
         self.assertFalse(is_protected_macos_path("/Volumes/ExternalSSD/Photos"))
+        self.assertFalse(is_protected_macos_path("/var/folders/td/abc/T/demo/Downloads/file.txt"))
+        self.assertFalse(is_protected_macos_path("/private/var/folders/td/abc/T/demo/Downloads"))
+        self.assertFalse(is_protected_macos_path("/tmp/clearspace_test/file.txt"))
+        self.assertFalse(is_protected_path("/var/folders/td/abc/T/demo/Downloads/file.txt"))
+        self.assertFalse(is_protected_path("/private/var/folders/td/abc/T/demo/Downloads"))
+        self.assertFalse(is_protected_path("/tmp/clearspace_test/file.txt"))
 
     def test_unique_destination_avoids_overwrite(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -58,12 +76,21 @@ class TestSafety(unittest.TestCase):
             self.assertEqual(cand2.name, "report (2).pdf")
 
     def test_calculate_recoverable_no_double_count(self) -> None:
-        total = calculate_recoverable_bytes([
-            (r"C:\Users\Test\Downloads\dup.exe", 1000),
-            (r"c:\users\test\downloads\DUP.EXE", 1000),
-            (r"C:\Users\Test\Downloads\other.zip", 500),
-        ])
-        self.assertEqual(total, 1500)
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            total = calculate_recoverable_bytes([
+                (base / "dup.exe", 1000),
+                (base / "sub" / ".." / "dup.exe", 1000),
+                (base / "other.zip", 500),
+            ])
+            self.assertEqual(total, 1500)
+        if os.name == "nt":
+            win_total = calculate_recoverable_bytes([
+                (r"C:\Users\Test\Downloads\dup.exe", 1000),
+                (r"c:\users\test\downloads\DUP.EXE", 1000),
+                (r"C:\Users\Test\Downloads\other.zip", 500),
+            ])
+            self.assertEqual(win_total, 1500)
 
     def test_symlink_or_junction_flag_on_regular_file(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -85,7 +112,7 @@ class TestEndToEndWorkflows(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_drive_info(self) -> None:
-        info = get_drive_info("C:\\")
+        info = get_drive_info()
         self.assertGreater(info.total_bytes, 0)
         self.assertGreaterEqual(info.free_bytes, 0)
         drives = list_drives()
