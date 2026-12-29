@@ -1627,22 +1627,34 @@
   window.pywebview = { api: bridge };
 
   // Listen for theme and route sync commands from the parent landing page
-  window.addEventListener("message", (event) => {
-    const msg = event.data;
-    if (!msg || typeof msg !== "object") return;
+  function applyHostMessage(msg, isRetry) {
     if (msg.type === "clearspace-set-theme") {
       const target = String(msg.theme).toLowerCase() === "dark" ? "Dark" : "Light";
       const btn = document.querySelector(`#theme-switch .seg-btn[data-theme="${target}"]`);
-      if (btn) btn.click();
+      if (btn) {
+        btn.click();
+      } else if (!isRetry) {
+        setTimeout(() => applyHostMessage(msg, true), 120);
+      }
     } else if (msg.type === "clearspace-navigate") {
       const navBtn = document.querySelector(`.nav-item[data-route="${msg.route}"]`);
-      if (navBtn) navBtn.click();
-      if (msg.subtab) {
-        setTimeout(() => {
-          const tabBtn = document.querySelector(`#analyzer-tabs .seg-btn[data-tab="${msg.subtab}"]`);
-          if (tabBtn) tabBtn.click();
-        }, 60);
+      if (navBtn) {
+        navBtn.click();
+        if (msg.subtab) {
+          setTimeout(() => {
+            const tabBtn = document.querySelector(`#analyzer-tabs .seg-btn[data-tab="${msg.subtab}"]`);
+            if (tabBtn) tabBtn.click();
+          }, 80);
+        }
+      } else if (!isRetry) {
+        setTimeout(() => applyHostMessage(msg, true), 120);
       }
     }
+  }
+
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== "object") return;
+    applyHostMessage(msg, false);
   });
 })();

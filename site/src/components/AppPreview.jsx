@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Maximize2, Minimize2, RotateCcw } from "lucide-react";
+import { ExternalLink, Maximize2, Minimize2, RotateCcw } from "lucide-react";
 import { BrandMark } from "./Navbar";
 
 const QUICK_ROUTES = [
@@ -24,7 +25,9 @@ export default function AppPreview({ theme = "dark" }) {
   const [fullscreen, setFullscreen] = useState(false);
   const [scale, setScale] = useState(1);
 
-  const iframeSrc = `${import.meta.env.BASE_URL}app-preview/index.html?theme=${initialThemeRef.current}&v=${reloadKey}`;
+  const inlineIframeSrc = `${import.meta.env.BASE_URL}app-preview/index.html?theme=${initialThemeRef.current}&v=${reloadKey}`;
+  const modalIframeSrc = `${import.meta.env.BASE_URL}app-preview/index.html?theme=${theme}&v=${reloadKey}`;
+  const newTabUrl = `${import.meta.env.BASE_URL}app-preview/index.html?theme=${theme}`;
 
   // Sync theme changes to both inline & modal iframes
   useEffect(() => {
@@ -52,17 +55,18 @@ export default function AppPreview({ theme = "dark" }) {
     return () => ro.disconnect();
   }, []);
 
-  // Close fullscreen modal on Escape
+  // Close fullscreen modal on Escape & lock background scroll
   useEffect(() => {
     if (!fullscreen) return;
     const onKey = (e) => {
       if (e.key === "Escape") setFullscreen(false);
     };
+    const prevOverflow = document.body.style.overflow;
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
     };
   }, [fullscreen]);
 
@@ -75,6 +79,22 @@ export default function AppPreview({ theme = "dark" }) {
     };
     inlineIframeRef.current?.contentWindow?.postMessage(payload, "*");
     modalIframeRef.current?.contentWindow?.postMessage(payload, "*");
+  };
+
+  const handleModalIframeLoad = () => {
+    const win = modalIframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage(
+      { type: "clearspace-set-theme", theme: theme === "dark" ? "Dark" : "Light" },
+      "*"
+    );
+    const current = QUICK_ROUTES.find((r) => r.id === activePill);
+    if (current && current.id !== "overview") {
+      win.postMessage(
+        { type: "clearspace-navigate", route: current.route, subtab: current.subtab },
+        "*"
+      );
+    }
   };
 
   const resetPreview = () => {
@@ -225,7 +245,7 @@ export default function AppPreview({ theme = "dark" }) {
             <iframe
               key={`inline-${reloadKey}`}
               ref={inlineIframeRef}
-              src={iframeSrc}
+              src={inlineIframeSrc}
               title="ClearSpace Live Interactive Desktop UI"
               className="border-0"
               style={
@@ -258,68 +278,132 @@ export default function AppPreview({ theme = "dark" }) {
         </button>
       </div>
 
-      {/* Fullscreen Lightbox Modal */}
-      <AnimatePresence>
-        {fullscreen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 backdrop-blur-md sm:p-6"
-            onClick={() => setFullscreen(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 10 }}
-              transition={{ type: "spring", stiffness: 320, damping: 28 }}
-              onClick={(e) => e.stopPropagation()}
-              className="window-shadow flex h-[92vh] w-[96vw] max-w-[1440px] flex-col overflow-hidden rounded-2xl border"
-              style={{ borderColor: "var(--border-strong)", background: "var(--bg-surface-solid)" }}
-            >
-              <div
-                className="flex items-center justify-between border-b px-4 py-2.5"
-                style={{ borderColor: "var(--border)", background: "var(--bg-subtle)" }}
+      {/* Portal Full Screen modal to document.body so it escapes Hero's transform/perspective/overflow-hidden */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {fullscreen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="fixed inset-0 z-[200] flex h-screen w-screen flex-col overflow-hidden"
+                style={{ background: theme === "dark" ? "#090b10" : "#f5f7fb" }}
               >
-                <div className="flex items-center gap-2.5 text-[12.5px] font-bold">
-                  <BrandMark size={18} />
-                  <span>ClearSpace — Full-Screen Interactive Preview</span>
-                  <span
-                    className="hidden rounded-full px-2 py-0.5 font-mono-code text-[10px] font-bold sm:inline"
-                    style={{ background: "var(--green-soft)", color: "var(--green)" }}
-                  >
-                    Try Ctrl+K, Graphs, Image Compare &amp; Organizer
-                  </span>
+                {/* Edge-to-edge 44px studio toolbar */}
+                <div
+                  className="flex h-11 shrink-0 items-center justify-between gap-3 border-b px-4"
+                  style={{
+                    borderColor: "var(--border-strong)",
+                    background: "var(--bg-nav)",
+                    backdropFilter: "blur(16px)",
+                  }}
+                >
+                  <div className="flex shrink-0 items-center gap-2.5 text-[12.5px] font-bold" style={{ color: "var(--text)" }}>
+                    <BrandMark size={19} />
+                    <span>ClearSpace</span>
+                    <span
+                      className="hidden items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono-code text-[9.5px] font-bold tracking-wider uppercase sm:inline-flex"
+                      style={{
+                        borderColor: "rgba(52,211,153,0.28)",
+                        background: "var(--green-soft)",
+                        color: "var(--green)",
+                      }}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: "var(--green)" }} />
+                      Live Preview
+                    </span>
+                  </div>
+
+                  {/* Live quick-jump route pills */}
+                  <div className="hidden min-w-0 items-center gap-1 overflow-x-auto lg:flex">
+                    {QUICK_ROUTES.map((item) => {
+                      const active = activePill === item.id;
+                      return (
+                        <button
+                          key={`fs-${item.id}`}
+                          onClick={() => navigateIframe(item)}
+                          className="shrink-0 cursor-pointer rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                          style={{
+                            borderColor: active ? "var(--border-strong)" : "transparent",
+                            background: active ? "var(--bg-hover)" : "transparent",
+                            color: active ? "var(--text)" : "var(--text-3)",
+                          }}
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Right toolbar actions */}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <a
+                      href={newTabUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors hover:bg-[var(--bg-hover)]"
+                      style={{
+                        borderColor: "var(--border)",
+                        background: "var(--bg-subtle)",
+                        color: "var(--text-2)",
+                      }}
+                      title="Open standalone app preview in a new tab"
+                    >
+                      <ExternalLink size={12} />
+                      <span className="hidden sm:inline">Open in New Tab</span>
+                    </a>
+                    <button
+                      onClick={resetPreview}
+                      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors hover:bg-[var(--bg-hover)]"
+                      style={{
+                        borderColor: "var(--border)",
+                        background: "var(--bg-subtle)",
+                        color: "var(--text-2)",
+                      }}
+                      title="Reset sample workspace"
+                    >
+                      <RotateCcw size={12} />
+                      <span className="hidden sm:inline">Reset</span>
+                    </button>
+                    <button
+                      onClick={() => setFullscreen(false)}
+                      className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[11px] font-bold transition-colors hover:bg-[var(--bg-hover)]"
+                      style={{
+                        borderColor: "var(--border-strong)",
+                        background: "var(--accent-soft)",
+                        color: "var(--accent)",
+                      }}
+                    >
+                      <Minimize2 size={12} />
+                      <span>Exit Full Screen</span>
+                      <kbd
+                        className="hidden rounded border px-1 font-mono-code text-[9.5px] opacity-75 sm:inline"
+                        style={{ borderColor: "var(--border-strong)" }}
+                      >
+                        Esc
+                      </kbd>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={resetPreview}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors hover:bg-[var(--bg-hover)]"
-                    style={{ borderColor: "var(--border)", color: "var(--text-2)" }}
-                  >
-                    <RotateCcw size={12} /> Reset
-                  </button>
-                  <button
-                    onClick={() => setFullscreen(false)}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors hover:bg-[var(--bg-hover)]"
-                    style={{ borderColor: "var(--border-strong)", color: "var(--text)" }}
-                  >
-                    <Minimize2 size={12} /> Close (Esc)
-                  </button>
+
+                {/* Full-bleed viewport iframe */}
+                <div className="min-h-0 flex-1 overflow-hidden">
+                  <iframe
+                    key={`modal-${reloadKey}`}
+                    ref={modalIframeRef}
+                    src={modalIframeSrc}
+                    onLoad={handleModalIframeLoad}
+                    title="ClearSpace Full-Screen Interactive Desktop UI"
+                    className="h-full w-full border-0"
+                  />
                 </div>
-              </div>
-              <iframe
-                key={`modal-${reloadKey}`}
-                ref={modalIframeRef}
-                src={iframeSrc}
-                title="ClearSpace Full-Screen Interactive Desktop UI"
-                className="h-full w-full flex-1 border-0"
-              />
-            </motion.div>
-          </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </>
   );
 }
