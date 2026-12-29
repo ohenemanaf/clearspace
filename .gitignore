@@ -24,3 +24,7 @@ demo_sandbox/
 Thumbs.db
 .vscode/
 .idea/
+
+# Landing page (GitHub Pages)
+site/node_modules/
+site/dist/

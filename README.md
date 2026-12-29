@@ -2,6 +2,8 @@
 
 A modern, local-first desktop app for **Windows** and **macOS** powered by native WebView (`Edge WebView2` on Windows, `WKWebView` on macOS) and the **Manrope** typeface — designed so anyone can understand disk usage, find files in milliseconds, remove duplicate copies safely, and organize messy folders.
 
+**[Visit the ClearSpace Landing Page →](https://ohenemanaf.github.io/clearspace/)**
+
 ## Download ClearSpace (No Coding Needed)
 
 Grab the latest ready-to-run build from **[GitHub Releases](https://github.com/ohenemanaf/clearspace/releases/latest)**:
