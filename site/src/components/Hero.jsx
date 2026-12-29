@@ -36,7 +36,7 @@ const opticalReveal = {
   },
 };
 
-export default function Hero({ release }) {
+export default function Hero({ release, theme }) {
   const os = detectOS();
   const isMac = os === "macos";
   const primaryAsset = isMac ? release.assets.macosDmg : release.assets.windowsSetup;
@@ -217,7 +217,7 @@ export default function Hero({ release }) {
             aria-hidden="true"
           />
           <motion.div style={{ rotateX, scale, y: yShift, transformOrigin: "top center" }}>
-            <AppPreview />
+            <AppPreview theme={theme} />
           </motion.div>
         </div>
       </div>

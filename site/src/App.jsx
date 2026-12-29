@@ -37,7 +37,7 @@ export default function App() {
         <div className="grain-overlay" aria-hidden="true" />
         <Navbar theme={theme} onToggleTheme={toggleTheme} release={release} />
         <main>
-          <Hero release={release} />
+          <Hero release={release} theme={theme} />
           <SectionDivider index="01" label="Capabilities" />
           <BentoFeatures />
           <SectionDivider index="02" label="Safety Architecture" />

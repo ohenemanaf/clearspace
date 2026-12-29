@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - "site/**"
+      - "clearspace/webui/assets/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
