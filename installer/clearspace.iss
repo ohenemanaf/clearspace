@@ -39,7 +39,6 @@ Source: "..\dist\ClearSpace\*"; DestDir: "{app}"; Flags: ignoreversion recursesu
 
 [Icons]
 Name: "{group}\ClearSpace"; Filename: "{app}\ClearSpace.exe"
-Name: "{group}\ClearSpace (Demo Sandbox)"; Filename: "{app}\ClearSpace.exe"; Parameters: "--demo"
 Name: "{autodesktop}\ClearSpace"; Filename: "{app}\ClearSpace.exe"; Tasks: desktopicon
 
 [Run]

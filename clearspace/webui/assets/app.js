@@ -124,17 +124,26 @@ function applyTheme(mode) {
 
 function applyDemoUI(enabled) {
   STATE.demoMode = !!enabled;
-  document.getElementById("demo-pill").classList.toggle("hidden", !STATE.demoMode);
+  const demoPill = document.getElementById("demo-pill");
+  if (demoPill) demoPill.classList.toggle("hidden", !STATE.demoMode);
   document.querySelectorAll("#mode-switch .seg-btn").forEach((b) => {
     b.classList.toggle("active", (b.dataset.mode === "demo") === STATE.demoMode);
   });
-  document.getElementById("scan-btn-label").textContent = STATE.demoMode ? "Scan Demo Sandbox" : "Scan Computer";
-  document.getElementById("dash-subtitle").textContent = STATE.demoMode
-    ? "Demo Sandbox mode is active — all scans and actions run safely on sample files."
-    : "Read-only inspection of your storage, duplicates, and cleanup opportunities.";
+  const scanBtnLabel = document.getElementById("scan-btn-label");
+  if (scanBtnLabel) {
+    scanBtnLabel.textContent = STATE.demoMode ? "Scan Demo Sandbox" : "Scan Computer";
+  }
+  const dashSubtitle = document.getElementById("dash-subtitle");
+  if (dashSubtitle) {
+    dashSubtitle.textContent = STATE.demoMode
+      ? "Demo Sandbox mode is active — all scans and actions run safely on sample files."
+      : "Read-only inspection of your storage, duplicates, and cleanup opportunities.";
+  }
 
   const scopeSel = document.getElementById("analyzer-scope");
-  scopeSel.options[0].textContent = STATE.demoMode ? "Demo Sandbox" : "Default User Folders";
+  if (scopeSel && scopeSel.options && scopeSel.options[0]) {
+    scopeSel.options[0].textContent = STATE.demoMode ? "Demo Sandbox" : "Default User Folders";
+  }
 }
 
 async function navigate(route) {
@@ -1898,38 +1907,6 @@ function wireEvents() {
       else STATE.recovery.selected.delete(t.dataset.recPath);
       updateFloatingDock();
     }
-  });
-
-  // Mode switch
-  document.querySelectorAll("#mode-switch .seg-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const enable = btn.dataset.mode === "demo";
-      if (enable === STATE.demoMode) return;
-      const res = await api().set_demo_mode(enable);
-      if (!res.ok) return toast(res.error, "warning");
-      STATE.duplicates.selected.clear();
-      STATE.recovery.selected.clear();
-      STATE.organizer.data = null;
-      STATE.analyzer.mapPath = "";
-      applyDemoUI(res.demo_mode);
-      renderDashboard(res.dashboard);
-      await refreshCurrentView();
-      toast(res.demo_mode ? "Switched to Demo Sandbox." : "Switched to My Computer.", "info");
-    });
-  });
-
-  // Reset demo
-  document.getElementById("btn-reset-demo").addEventListener("click", async () => {
-    const res = await api().reset_demo_sandbox();
-    if (!res.ok) return toast(res.error, "warning");
-    STATE.duplicates.selected.clear();
-    STATE.recovery.selected.clear();
-    STATE.organizer.data = null;
-    STATE.analyzer.mapPath = "";
-    applyDemoUI(true);
-    renderDashboard(res.dashboard);
-    await refreshCurrentView();
-    toast("Fresh Demo Sandbox created safely.", "success");
   });
 
   // Theme switch
