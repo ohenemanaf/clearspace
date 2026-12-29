@@ -2,7 +2,7 @@
 ; Requires NO Administrator privileges (PrivilegesRequired=lowest)
 
 #ifndef MyAppVersion
-  #define MyAppVersion "3.1.0"
+  #define MyAppVersion "3.1.1"
 #endif
 
 [Setup]

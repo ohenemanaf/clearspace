@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 APP_NAME = "ClearSpace"
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.1.1"
 GITHUB_REPO = "ohenemanaf/clearspace"
 
 IS_WINDOWS = sys.platform == "win32"
