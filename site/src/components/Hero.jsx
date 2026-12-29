@@ -7,7 +7,6 @@ import {
   Download,
   Monitor,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { detectOS } from "../data/releases";
 import AppPreview from "./AppPreview";
@@ -23,16 +22,17 @@ const containerVariants = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
-    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
+    transition: { staggerChildren: 0.085, delayChildren: 0.04 },
   },
 };
 
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
+const opticalReveal = {
+  hidden: { opacity: 0, y: 22, filter: "blur(8px)" },
   show: {
     opacity: 1,
     y: 0,
-    transition: { type: "spring", stiffness: 260, damping: 26 },
+    filter: "blur(0px)",
+    transition: { duration: 0.72, ease: [0.22, 1, 0.36, 1] },
   },
 };
 
@@ -46,37 +46,33 @@ export default function Hero({ release }) {
     target: previewRef,
     offset: ["start end", "center center"],
   });
-  const rotateX = useTransform(scrollYProgress, [0, 1], [10, 0]);
-  const scale = useTransform(scrollYProgress, [0, 1], [0.95, 1]);
-  const yShift = useTransform(scrollYProgress, [0, 1], [28, 0]);
+  const rotateX = useTransform(scrollYProgress, [0, 1], [11, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.945, 1]);
+  const yShift = useTransform(scrollYProgress, [0, 1], [34, 0]);
 
   return (
-    <section id="top" className="relative overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24">
-      {/* Ambient floating gradient orbs */}
+    <section id="top" className="relative overflow-hidden pt-32 pb-20 sm:pt-40 sm:pb-28">
+      {/* Studio horizon lighting & precision architectural grid */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <motion.div
-          animate={{ x: [0, 36, -18, 0], y: [0, -24, 18, 0], scale: [1, 1.08, 0.96, 1] }}
-          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-24 left-[12%] h-[420px] w-[420px] rounded-full blur-[110px]"
-          style={{ background: "var(--orb-1)" }}
+        <div
+          className="absolute -top-44 left-1/2 h-[540px] w-[1120px] -translate-x-1/2 rounded-full blur-[120px]"
+          style={{
+            background: "radial-gradient(ellipse at center, var(--horizon-1) 0%, var(--horizon-2) 38%, transparent 72%)",
+          }}
         />
         <motion.div
-          animate={{ x: [0, -30, 22, 0], y: [0, 28, -16, 0], scale: [1, 0.95, 1.07, 1] }}
-          transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-12 right-[10%] h-[380px] w-[380px] rounded-full blur-[110px]"
-          style={{ background: "var(--orb-2)" }}
-        />
-        <motion.div
-          animate={{ x: [0, 22, -26, 0], y: [0, -18, 22, 0] }}
-          transition={{ duration: 26, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-[42%] left-1/2 h-[300px] w-[520px] -translate-x-1/2 rounded-full blur-[120px]"
-          style={{ background: "var(--orb-3)" }}
+          animate={{ opacity: [0.45, 0.8, 0.45], scaleX: [0.96, 1.04, 0.96] }}
+          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-[132px] left-1/2 h-px w-[min(780px,90vw)] -translate-x-1/2"
+          style={{
+            background: "linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%)",
+          }}
         />
         <div
-          className="bg-grid-pattern absolute inset-0"
+          className="bg-architect-grid absolute inset-0"
           style={{
-            maskImage: "radial-gradient(ellipse 75% 58% at 50% 24%, black 20%, transparent 100%)",
-            WebkitMaskImage: "radial-gradient(ellipse 75% 58% at 50% 24%, black 20%, transparent 100%)",
+            maskImage: "radial-gradient(ellipse 68% 52% at 50% 22%, black 18%, transparent 100%)",
+            WebkitMaskImage: "radial-gradient(ellipse 68% 52% at 50% 22%, black 18%, transparent 100%)",
           }}
         />
       </div>
@@ -86,22 +82,35 @@ export default function Hero({ release }) {
           variants={containerVariants}
           initial="hidden"
           animate="show"
-          className="mx-auto max-w-3xl text-center"
+          className="mx-auto max-w-4xl text-center"
         >
-          {/* Release Badge */}
-          <motion.div variants={itemVariants} className="mb-6 flex justify-center">
+          {/* Release announcement pill */}
+          <motion.div variants={opticalReveal} className="mb-7 flex justify-center">
             <a
               href={release.htmlUrl}
               target="_blank"
               rel="noreferrer"
-              className="group inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold transition-all hover:-translate-y-0.5"
+              className="group inline-flex items-center gap-2.5 rounded-full border py-1.5 pr-3.5 pl-2 text-[12.5px] font-semibold backdrop-blur-xl transition-all hover:-translate-y-0.5"
               style={{
                 borderColor: "var(--border-strong)",
                 background: "var(--bg-surface)",
                 color: "var(--text-2)",
+                boxShadow: "inset 0 1px 0 var(--border-specular)",
               }}
             >
-              <Sparkles size={13} style={{ color: "var(--accent)" }} />
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono-code text-[10.5px] font-bold"
+                style={{ background: "var(--accent-soft)", color: "var(--accent)" }}
+              >
+                <span className="relative flex h-1.5 w-1.5">
+                  <span
+                    className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75"
+                    style={{ background: "var(--green)" }}
+                  />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: "var(--green)" }} />
+                </span>
+                {release.tag}
+              </span>
               <span>
                 ClearSpace <strong style={{ color: "var(--text)" }}>{release.tag}</strong> is out for Windows &amp; macOS
               </span>
@@ -109,45 +118,51 @@ export default function Hero({ release }) {
             </a>
           </motion.div>
 
-          {/* Headline */}
+          {/* Editorial Headline */}
           <motion.h1
-            variants={itemVariants}
-            className="text-[2.65rem] leading-[1.05] font-extrabold tracking-[-0.04em] sm:text-[4.1rem]"
+            variants={opticalReveal}
+            className="text-[2.75rem] leading-[1.01] font-extrabold tracking-[-0.048em] sm:text-[4.65rem]"
           >
-            Reclaim gigabytes.{" "}
-            <span className="gradient-text block sm:inline">Find any file in milliseconds.</span>
+            <span className="block">Reclaim gigabytes.</span>
+            <span className="hero-chrome-text block">Find any file in milliseconds.</span>
           </motion.h1>
 
           {/* Subtitle */}
           <motion.p
-            variants={itemVariants}
-            className="mx-auto mt-6 max-w-2xl text-[16px] leading-relaxed sm:text-[18px]"
+            variants={opticalReveal}
+            className="mx-auto mt-7 max-w-2xl text-[16px] leading-[1.68] sm:text-[18px]"
             style={{ color: "var(--text-2)" }}
           >
             A fast, local-first desktop assistant that maps disk usage, indexes files with{" "}
-            <span className="font-mono-code rounded-md px-1.5 py-0.5 text-[0.9em]" style={{ background: "var(--bg-subtle)", color: "var(--text)" }}>
+            <span
+              className="font-mono-code rounded-md border px-1.5 py-0.5 text-[0.86em] font-semibold"
+              style={{
+                borderColor: "var(--border-strong)",
+                background: "var(--bg-subtle)",
+                color: "var(--text)",
+              }}
+            >
               FTS5
             </span>
             , removes exact SHA-256 duplicates, and organizes messy folders safely — with zero telemetry.
           </motion.p>
 
-          {/* CTAs */}
-          <motion.div variants={itemVariants} className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+          {/* Primary + Secondary CTAs */}
+          <motion.div variants={opticalReveal} className="mt-10 flex flex-wrap items-center justify-center gap-3.5">
             <motion.a
-              whileHover={{ y: -2, scale: 1.015 }}
-              whileTap={{ scale: 0.975 }}
-              transition={{ type: "spring", stiffness: 400, damping: 22 }}
+              whileHover={{ y: -2, scale: 1.012 }}
+              whileTap={{ scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 420, damping: 24 }}
               href={primaryAsset.url}
-              className="inline-flex h-12 items-center gap-2.5 rounded-2xl px-6 text-[14.5px] font-bold text-white shadow-xl"
-              style={{
-                background: "linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #7c3aed 100%)",
-                boxShadow: "0 14px 34px -10px rgba(79, 70, 229, 0.55)",
-              }}
+              className="cta-sheen inline-flex h-[52px] items-center gap-2.5 rounded-2xl px-7 text-[14.5px] font-extrabold"
             >
               {isMac ? <Apple size={18} /> : <Monitor size={18} />}
               <span>{isMac ? "Download for macOS" : "Download for Windows"}</span>
               {primaryAsset.sizeLabel && (
-                <span className="rounded-md bg-white/18 px-1.5 py-0.5 text-[11px] font-semibold">
+                <span
+                  className="rounded-md px-1.5 py-0.5 font-mono-code text-[10.5px] font-bold"
+                  style={{ background: "rgba(125,135,160,0.2)" }}
+                >
                   {primaryAsset.sizeLabel}
                 </span>
               )}
@@ -155,13 +170,14 @@ export default function Hero({ release }) {
 
             <motion.a
               whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.98 }}
+              whileTap={{ scale: 0.975 }}
               href="#download"
-              className="inline-flex h-12 items-center gap-2 rounded-2xl border px-5 text-[14px] font-semibold transition-colors"
+              className="inline-flex h-[52px] items-center gap-2 rounded-2xl border px-5 text-[14px] font-semibold backdrop-blur-xl transition-colors hover:bg-[var(--bg-hover)]"
               style={{
                 borderColor: "var(--border-strong)",
                 background: "var(--bg-surface)",
                 color: "var(--text)",
+                boxShadow: "inset 0 1px 0 var(--border-specular)",
               }}
             >
               <Download size={15} />
@@ -169,18 +185,22 @@ export default function Hero({ release }) {
             </motion.a>
           </motion.div>
 
-          {/* Trust strip */}
+          {/* Metadata Trust Strip */}
           <motion.div
-            variants={itemVariants}
-            className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[12.5px] font-medium"
-            style={{ color: "var(--text-3)" }}
+            variants={opticalReveal}
+            className="mx-auto mt-9 inline-flex flex-wrap items-center justify-center gap-x-5 gap-y-2 rounded-full border px-5 py-2 text-[12px] font-semibold backdrop-blur-md"
+            style={{
+              borderColor: "var(--border)",
+              background: "var(--bg-subtle)",
+              color: "var(--text-3)",
+            }}
           >
             {TRUST_ITEMS.map((item) => (
               <span key={item} className="inline-flex items-center gap-1.5">
                 {item === "Read-Only Scanning" ? (
-                  <ShieldCheck size={14} style={{ color: "var(--green)" }} />
+                  <ShieldCheck size={13} style={{ color: "var(--green)" }} />
                 ) : (
-                  <CheckCircle2 size={14} style={{ color: "var(--green)" }} />
+                  <CheckCircle2 size={13} style={{ color: "var(--green)" }} />
                 )}
                 <span>{item}</span>
               </span>
@@ -188,8 +208,14 @@ export default function Hero({ release }) {
           </motion.div>
         </motion.div>
 
-        {/* Scroll-linked 3D perspective interactive window */}
-        <div id="preview" ref={previewRef} className="mt-14 sm:mt-16" style={{ perspective: "1400px" }}>
+        {/* Scroll-linked 3D perspective stage */}
+        <div id="preview" ref={previewRef} className="relative mt-16 scroll-mt-24 sm:mt-20" style={{ perspective: "1600px" }}>
+          {/* Subtle halo beneath app frame */}
+          <div
+            className="pointer-events-none absolute inset-x-10 -bottom-6 h-24 rounded-full blur-[70px]"
+            style={{ background: "var(--horizon-1)" }}
+            aria-hidden="true"
+          />
           <motion.div style={{ rotateX, scale, y: yShift, transformOrigin: "top center" }}>
             <AppPreview />
           </motion.div>

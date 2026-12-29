@@ -3,6 +3,7 @@ import { MotionConfig } from "framer-motion";
 import { useLatestRelease } from "./data/releases";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
+import SectionDivider from "./components/SectionDivider";
 import BentoFeatures from "./components/BentoFeatures";
 import SafetySection from "./components/SafetySection";
 import DownloadSection from "./components/DownloadSection";
@@ -31,12 +32,17 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen">
+      <div className="relative min-h-screen">
+        {/* Subtle studio film grain overlay */}
+        <div className="grain-overlay" aria-hidden="true" />
         <Navbar theme={theme} onToggleTheme={toggleTheme} release={release} />
         <main>
           <Hero release={release} />
+          <SectionDivider index="01" label="Capabilities" />
           <BentoFeatures />
+          <SectionDivider index="02" label="Safety Architecture" />
           <SafetySection />
+          <SectionDivider index="03" label="Download" />
           <DownloadSection release={release} />
         </main>
         <Footer release={release} />
