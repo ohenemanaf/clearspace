@@ -65,14 +65,67 @@ def _is_same_or_child(path_norm: str, base_norm: str) -> bool:
     return path_norm.startswith(base_clean + os.sep)
 
 
+_MACOS_SYSTEM_ROOTS = {
+    "system",
+    "library",
+    "applications",
+    "usr",
+    "bin",
+    "sbin",
+    "private",
+    "etc",
+    "var",
+    "dev",
+    "cores",
+    "opt",
+}
+
+_MACOS_PROTECTED_HOME_LIBRARY_SUBDIRS = {
+    "application support",
+    "containers",
+    "group containers",
+    "preferences",
+    "keychains",
+    "launchagents",
+    "launchdaemons",
+    "mail",
+    "messages",
+    "safari",
+    "cookies",
+}
+
+
+def is_protected_macos_path(path: Path | str) -> bool:
+    """Return True if path points to a protected macOS system or user Library folder."""
+    raw = str(path)
+    # Handle POSIX-style macOS paths even when tested on Windows
+    parts = [part.lower() for part in raw.replace("\\", "/").split("/") if part]
+    if not parts:
+        return True
+    if parts[0] in _MACOS_SYSTEM_ROOTS:
+        return True
+    if parts[0] == "volumes" and len(parts) == 1:
+        return True
+    # Protect ~/Library/<sensitive_subdir>
+    if len(parts) >= 4 and parts[0] == "users" and parts[2] == "library":
+        if parts[3] in _MACOS_PROTECTED_HOME_LIBRARY_SUBDIRS:
+            return True
+    return False
+
+
 def is_protected_path(path: Path | str) -> bool:
-    """Return True if path is a drive root, Windows/system folder, or ClearSpace internal dir."""
-    raw = os.path.abspath(str(path))
+    """Return True if path is a drive root, OS/system folder, or ClearSpace internal dir."""
+    raw_input = str(path)
+    if raw_input.startswith("/") and not raw_input.startswith("//"):
+        if is_protected_macos_path(raw_input):
+            return True
+
+    raw = os.path.abspath(raw_input)
     norm = os.path.normcase(raw)
     p = Path(raw)
 
-    # Block bare drive roots (e.g., C:\, D:\)
-    if p.parent == p or raw.rstrip("\\/") == p.drive.rstrip("\\/").lower():
+    # Block bare drive roots (e.g., C:\, D:\, /)
+    if p.parent == p or (p.drive and raw.rstrip("\\/") == p.drive.rstrip("\\/").lower()):
         return True
 
     # Block ClearSpace's own storage / DB / quarantine directory
@@ -82,10 +135,13 @@ def is_protected_path(path: Path | str) -> bool:
     # Block top-level Windows / system directories on any drive
     parts = [part.lower() for part in p.parts]
     if len(parts) >= 2:
-        # parts[0] is typically "c:\\"
         top_folder = parts[1].rstrip("\\/")
         if top_folder in _SYSTEM_ROOT_DIR_NAMES:
             return True
+
+    # Block macOS system dirs if running on macOS
+    if os.name == "posix" and is_protected_macos_path(raw):
+        return True
 
     # Block protected AppData application folders
     lower_parts = tuple(part.lower() for part in p.parts)

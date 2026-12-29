@@ -7,7 +7,14 @@ from pathlib import Path
 import sys
 
 APP_NAME = "ClearSpace"
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
+GITHUB_REPO = "ohenemanaf/clearspace"
+
+IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
+DEFAULT_DRIVE = "C:\\" if IS_WINDOWS else "/"
+TRASH_NAME = "Windows Recycle Bin" if IS_WINDOWS else "Trash"
+EXPLORER_NAME = "Explorer" if IS_WINDOWS else ("Finder" if IS_MACOS else "Files")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_STORAGE_DIR = Path.home() / ".clearspace"

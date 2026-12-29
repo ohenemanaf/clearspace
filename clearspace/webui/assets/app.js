@@ -53,6 +53,7 @@ const STATE = {
   demoMode: false,
   theme: "Light",
   selectedDrive: "C:\\",
+  platform: { os: "windows", trash_name: "Windows Recycle Bin", explorer_name: "Explorer", default_drive: "C:\\", github_repo: "ohenemanaf/clearspace" },
   historyMode: "free",
   lastDashboard: null,
   analyzer: { tab: "files", sortBy: "size", desc: true, query: "", page: 0, customPath: null, mapPath: "" },
@@ -1657,6 +1658,20 @@ function wireEvents() {
       await refreshCurrentView();
     }
   });
+  document.getElementById("btn-check-updates").addEventListener("click", async () => {
+    const statusEl = document.getElementById("update-status-text");
+    statusEl.textContent = "Checking GitHub Releases…";
+    const res = await api().check_for_updates();
+    statusEl.textContent = res.message || "Unable to check updates.";
+    if (res.ok && res.update_available) {
+      toast(`New version v${res.latest_version} available! Opening releases page.`, "success");
+      await api().open_external_url(res.release_url);
+    } else if (res.ok) {
+      toast(res.message, "success");
+    } else {
+      toast(res.message, "info");
+    }
+  });
   document.getElementById("btn-clear-cache").addEventListener("click", async () => {
     await api().clear_scan_cache();
     closeSettingsModal();
@@ -2101,6 +2116,16 @@ async function bootstrap() {
   wireEvents();
   const boot = await api().get_bootstrap();
   document.getElementById("brand-version").textContent = `Storage Assistant · v${boot.app_version}`;
+  if (boot.platform_info) {
+    STATE.platform = boot.platform_info;
+    STATE.selectedDrive = boot.platform_info.default_drive || STATE.selectedDrive;
+    const revealSpan = document.querySelector("#preview-reveal span:last-child");
+    if (revealSpan) revealSpan.textContent = `Reveal in ${STATE.platform.explorer_name}`;
+    const sSub = document.getElementById("search-sub");
+    if (sSub && STATE.platform.os === "macos") {
+      sSub.textContent = "Find files and folders across your Mac and external volumes in milliseconds.";
+    }
+  }
   applyTheme(boot.theme);
   applyDemoUI(boot.demo_mode);
   STATE.lastFinishedSeq = boot.scan_status.finished_seq || 0;

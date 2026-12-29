@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -14,11 +15,13 @@ from send2trash import send2trash
 
 from clearspace.config import (
     INSTALLER_CANDIDATE_EXTENSIONS,
+    IS_MACOS,
     LEFTOVER_EXTENSIONS,
     OLD_DOWNLOAD_BYTES_DEFAULT,
     OLD_DOWNLOAD_BYTES_DEMO,
     OLD_DOWNLOAD_DAYS,
     TEMP_AGE_DAYS,
+    TRASH_NAME,
 )
 from clearspace.db import ClearSpaceDB
 from clearspace.duplicates import compute_sha256
@@ -122,6 +125,10 @@ class SpaceRecoveryEngine:
                 candidate_temp = Path(env_temp) / "Temp"
                 if candidate_temp.exists() and candidate_temp.is_dir():
                     effective_temp = candidate_temp
+            else:
+                sys_tmp = Path(tempfile.gettempdir())
+                if sys_tmp.exists() and sys_tmp.is_dir():
+                    effective_temp = sys_tmp
 
         temp_min_age_sec = 0 if demo_mode else (TEMP_AGE_DAYS * 86400)
         if effective_temp is not None and effective_temp.exists() and not is_symlink_or_junction(effective_temp):
@@ -331,21 +338,21 @@ class SpaceRecoveryEngine:
                     batch_id=batch_id,
                     operation_type="recycle_bin",
                     original_path=p,
-                    current_path="Windows Recycle Bin",
+                    current_path=TRASH_NAME,
                     file_size=size,
                     sha256=sha256,
                     status="recycled",
-                    notes=f"{reason}. Restore from Windows Recycle Bin unless emptied.",
+                    notes=f"{reason}. Restore from {TRASH_NAME} unless emptied.",
                 )
                 deleted_count += 1
                 deleted_bytes += size
             except Exception as exc:
-                errors.append(f"Failed to recycle {p.name}: {exc}")
+                errors.append(f"Failed to move {p.name} to {TRASH_NAME}: {exc}")
 
         if deleted_count > 0:
             db.log_activity(
-                action_type="Send to Recycle Bin",
-                summary=f"Sent {deleted_count} file(s) to Windows Recycle Bin ({reason})",
+                action_type=f"Send to {TRASH_NAME}",
+                summary=f"Sent {deleted_count} file(s) to {TRASH_NAME} ({reason})",
                 file_count=deleted_count,
                 bytes_affected=deleted_bytes,
                 status="completed" if not errors else "partial",
@@ -463,6 +470,17 @@ class SpaceRecoveryEngine:
                 demo_caches_dir / "npm-cache",
                 "Sample cached npm tarballs inside Demo Sandbox.",
             ))
+        elif IS_MACOS:
+            home = Path.home()
+            specs = [
+                ("npm", "npm Cache", home / ".npm", "Downloaded Node.js packages (re-downloaded automatically if needed)."),
+                ("pnpm", "pnpm Store", home / "Library" / "pnpm" / "store", "Cached pnpm metadata and packages."),
+                ("pip", "pip Cache", home / "Library" / "Caches" / "pip", "Cached Python wheel downloads."),
+                ("gradle", "Gradle Caches", home / ".gradle" / "caches", "Cached Java/Android build dependencies."),
+                ("playwright", "Playwright Browsers", home / "Library" / "Caches" / "ms-playwright", "Downloaded headless Chromium/Firefox binaries."),
+                ("yarn", "Yarn Cache", home / "Library" / "Caches" / "Yarn", "Cached Yarn package archives."),
+                ("brew", "Homebrew Cache", home / "Library" / "Caches" / "Homebrew", "Downloaded Homebrew formula bottles."),
+            ]
         else:
             home = Path.home()
             local = Path(os.environ.get("LOCALAPPDATA", str(home / "AppData" / "Local")))

@@ -60,6 +60,8 @@ def ensure_app_icon(out_path: Path | None = None) -> Path:
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     img.save(dest, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    png_dest = dest.with_suffix(".png")
+    img.resize((512, 512), Image.Resampling.LANCZOS).save(png_dest, format="PNG")
     return dest
 
 

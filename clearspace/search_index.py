@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from clearspace.config import DEFAULT_SEARCH_DB_PATH, categorize_extension, format_bytes, format_timestamp
+from clearspace.config import DEFAULT_SEARCH_DB_PATH, IS_MACOS, categorize_extension, format_bytes, format_timestamp
 from clearspace.models import ScanProgress
 from clearspace.safety import is_symlink_or_junction, normalize_path_key
 from clearspace.scanner import list_drives
@@ -44,7 +44,12 @@ _SKIP_DIR_NAMES = {
     "pnpm-cache",
     "ms-playwright",
     "ms-playwright-mcp",
+    ".trash",
+    ".cache",
 }
+
+if IS_MACOS:
+    _SKIP_DIR_NAMES.add("library")
 
 _SKIP_APPDATA_SUBDIRS = {
     "temp",
@@ -68,8 +73,17 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
+def _volume_label(ep: Path) -> str:
+    if ep.drive:
+        return ep.drive.upper()
+    parts = ep.parts
+    if len(parts) >= 3 and parts[1] == "Volumes":
+        return parts[2]
+    return "Mac" if IS_MACOS else "/"
+
+
 def get_default_index_roots(demo_mode: bool = False, demo_dir: Path | None = None) -> list[Path]:
-    """Return default fast-search roots (user profile + D:/other drives in normal mode)."""
+    """Return default fast-search roots (user profile + other drives/volumes)."""
     if demo_mode and demo_dir is not None:
         return [Path(demo_dir)] if Path(demo_dir).exists() else []
 
@@ -83,7 +97,7 @@ def get_default_index_roots(demo_mode: bool = False, demo_dir: Path | None = Non
 
     for d in list_drives():
         mp = d.mount
-        if mp.upper().startswith("C:"):
+        if mp.upper().startswith("C:") or mp == "/":
             continue
         p = Path(mp)
         if p.exists() and p.is_dir():
@@ -228,7 +242,7 @@ class SearchIndex:
                             ep = Path(entry.path)
                             if is_symlink_or_junction(ep):
                                 continue
-                            drive = (ep.drive or "").upper()
+                            drive = _volume_label(ep)
                             if entry.is_dir(follow_symlinks=False):
                                 if _should_skip_dir(entry.name, ep):
                                     continue
@@ -331,7 +345,7 @@ class SearchIndex:
                             ep = Path(entry.path)
                             if is_symlink_or_junction(ep):
                                 continue
-                            drive = (ep.drive or "").upper()
+                            drive = _volume_label(ep)
                             if entry.is_dir(follow_symlinks=False):
                                 if _should_skip_dir(entry.name, ep):
                                     continue

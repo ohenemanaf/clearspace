@@ -10,12 +10,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from clearspace.config import TRASH_NAME
 from clearspace.db import ClearSpaceDB
 from clearspace.duplicates import DuplicateFinder
 from clearspace.organizer import FolderOrganizer
 from clearspace.recovery import SpaceRecoveryEngine
 from clearspace.safety import (
     calculate_recoverable_bytes,
+    is_protected_macos_path,
     is_protected_path,
     is_symlink_or_junction,
     unique_destination_path,
@@ -33,6 +35,16 @@ class TestSafety(unittest.TestCase):
         self.assertTrue(is_protected_path(Path(r"C:\Program Files (x86)")))
         self.assertTrue(is_protected_path(Path(r"C:\Users\ohene\AppData\Local\Programs\Ollama")))
         self.assertFalse(is_protected_path(Path.home() / "Downloads" / "sample.zip"))
+
+    def test_macos_protected_paths(self) -> None:
+        self.assertTrue(is_protected_macos_path("/System/Library"))
+        self.assertTrue(is_protected_macos_path("/Applications/Safari.app"))
+        self.assertTrue(is_protected_macos_path("/usr/local"))
+        self.assertTrue(is_protected_macos_path("/Volumes"))
+        self.assertTrue(is_protected_macos_path("/Users/alex/Library/Application Support/Slack"))
+        self.assertTrue(is_protected_macos_path("/Users/alex/Library/Keychains"))
+        self.assertFalse(is_protected_macos_path("/Users/alex/Downloads/report.pdf"))
+        self.assertFalse(is_protected_macos_path("/Volumes/ExternalSSD/Photos"))
 
     def test_unique_destination_avoids_overwrite(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -218,7 +230,7 @@ class TestEndToEndWorkflows(unittest.TestCase):
         self.assertEqual(deleted, 1)
         self.assertEqual(deleted_bytes, 1200)
         acts = self.db.get_recent_activities(limit=5)
-        self.assertEqual(acts[0].action_type, "Send to Recycle Bin")
+        self.assertEqual(acts[0].action_type, f"Send to {TRASH_NAME}")
 
     def test_sqlite_settings_and_snapshot(self) -> None:
         self.db.set_setting("appearance_mode", "Dark")

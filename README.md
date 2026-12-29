@@ -1,36 +1,46 @@
-# ClearSpace — Windows Storage & File Organization Assistant (v3.0)
+# ClearSpace — Storage Analyzer, Instant File Search & Organizer
 
-A modern, local-first Windows desktop application powered by **Edge WebView2** (via `pywebview`) and the **Manrope** typeface, with a pure Python backend to help you understand disk usage, find exact duplicate files, organize messy folders, and safely recover storage.
+A modern, local-first desktop app for **Windows** and **macOS** powered by native WebView (`Edge WebView2` on Windows, `WKWebView` on macOS) and the **Manrope** typeface — designed so anyone can understand disk usage, find files in milliseconds, remove duplicate copies safely, and organize messy folders.
 
-## Launch
+## Download ClearSpace (No Coding Needed)
 
-- **Standalone executable** *(no Python required)*:
-  `.\dist\ClearSpace\ClearSpace.exe`
-- **Create a Desktop shortcut:**
-  `.\create_desktop_shortcut.ps1`
-- **Double-click launcher:**
-  [launch_clearspace.bat](launch_clearspace.bat)
-- **PowerShell launcher:**
-  `.\launch_clearspace.ps1`
+Grab the latest ready-to-run build from **[GitHub Releases](https://github.com/ohenemanaf/clearspace/releases/latest)**:
 
-### Launch Flags
+- **Windows Installer (Recommended):** `ClearSpace-Windows-Setup.exe` *(per-user install, no admin prompt)*
+- **Windows Portable:** `ClearSpace-Windows-Portable.zip` *(unzip and run `ClearSpace.exe`)*
+- **macOS:** `ClearSpace-macOS.dmg` *(open and drag **ClearSpace** into **Applications**)*
 
-- **Safe Demo Mode** (isolated sample files, never touches your personal folders):
-  `.\dist\ClearSpace\ClearSpace.exe --demo` (or `.\.venv\Scripts\python.exe main.py --demo`)
-- **Classic UI fallback** (CustomTkinter):
-  `.\.venv\Scripts\python.exe main.py --classic`
+> **First-launch note (unsigned community builds):**
+> - **Windows:** If SmartScreen appears, click **More info → Run anyway**.
+> - **macOS:** If Gatekeeper blocks first open, go to **System Settings → Privacy & Security → Open Anyway**.
 
-## Features (v3.0)
+## Features (v3.1)
 
-1. **Overview Dashboard** — Multi-drive switcher pills (`C:`, `D:`, etc.), animated usage donut ring, SVG free-space trend sparkline, **Smart Insights** strip, multi-segment category bar, clickable KPI cards, and instant **persistent scan cache** restore on startup.
-2. **Storage Analyzer** — Parallel read-only scanner with **Visual Map (Treemap)** drill-down, NTFS junction badges, category & extension breakdowns, sorting, search, pagination, and rich file previews (image dimensions, `.zip` archive contents, text line counts).
-3. **Duplicate Finder** — 3-phase exact SHA-256 duplicate finder with **Compare Two Folders** (`C:` vs `D:`), **Side-by-Side Image Compare**, smart presets (**Keep Oldest / Keep Newest / Keep Shortest Path**), and per-group **Select Copies**.
-4. **Folder Organizer** — Categorizes loose files in **Downloads**, **Desktop**, **Documents**, or any custom folder into the 7 standard categories (with optional **`YYYY-MM` dated subfolders** and custom ignored extensions), collision-avoiding auto-renames, select-all header checkbox, and undo support.
-5. **Space Recovery** — Identifies temp files, old installers, large unused downloads, duplicate copies, safe leftovers, AND opt-in **Dev & App Caches** (`npm`, `pnpm`, `pip`, `.gradle`, `Playwright`, `Yarn`).
-6. **Recovery & Activity** — Quarantine vault with individual AND **1-click Restore Batch**, Windows Recycle Bin integration (`send2trash`), and full SQLite activity history.
-7. **Settings & Productivity** — Gear-icon **Settings & Rules** modal (large file threshold, unused download age, `YYYY-MM` organizer toggle, ignore extensions, clear cache), **`Ctrl+K` Command Palette**, **`Space` Quick Look**, and **`Esc`** to close modals.
+1. **Instant File Search (`Ctrl+F` / `Ctrl+K`)** — Blazing-fast **SQLite FTS5 (`trigram`)** search across your user folder and mounted drives (`C:`, `D:`, or Mac volumes) in milliseconds, with `<mark>` match highlights, `ext:pdf` filters, live speed pill (`ms`), and one-click **Open**, **Preview**, **Reveal**, and **Copy Path**.
+2. **Overview Dashboard** — Multi-drive/volume switcher pills, animated usage donut ring, **Storage History Area Chart** (`Free Space` / `Recoverable`), **Drive Comparison** bars, **Smart Insights**, and instant **persistent scan cache** restore.
+3. **Storage Analyzer & Interactive Graphs** — Parallel read-only scanner with **Visual Map (Treemap)** drill-down, **DaisyDisk-style Category & Extension Sunburst**, **Top Folders** chart, **File Age Histogram**, **File Size Tiers**, NTFS junction awareness, and rich previews (image dimensions, `.zip` contents, text line counts).
+4. **Duplicate Finder** — 3-phase exact SHA-256 duplicate finder with **Compare Two Folders** (`C:` vs `D:`), **Side-by-Side Image Compare**, smart presets (**Keep Oldest / Newest / Shortest Path**), and original preservation safeguards.
+5. **Folder Organizer** — Preview-first sorting into `Documents`, `Images`, `Videos`, `Audio`, `Archives`, `Installers`, and `Other` (optional `YYYY-MM` subfolders and custom ignore extensions), collision-avoiding auto-renames, and select-all checkboxes.
+6. **Space Recovery & Opt-In Dev Caches** — Interactive **Recoverable Breakdown Donut**, temp files, old installers, large unused downloads, duplicate copies, safe leftovers, and opt-in caches (`npm`, `pnpm`, `pip`, `.gradle`, `Playwright`, `Yarn`, `Homebrew`).
+7. **Recovery & Activity** — Quarantine vault with individual & **1-click Restore Batch**, Recycle Bin / Trash integration (`send2trash`), SQLite activity trail, **Settings & Rules** modal, and **Check for Updates**.
 
-## Rebuild Executable
+## Run From Source (Developers)
+
+```powershell
+# Windows
+.\launch_clearspace.bat        # or .\launch_clearspace.ps1
+.\.venv\Scripts\python.exe main.py --demo      # safe sample sandbox
+.\.venv\Scripts\python.exe main.py --classic   # CustomTkinter fallback
+```
+
+```bash
+# macOS / Linux
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python main.py --demo
+```
+
+## Build Windows Installer Locally
 
 ```powershell
 .\build_exe.ps1
@@ -39,5 +49,5 @@ A modern, local-first Windows desktop application powered by **Edge WebView2** (
 ## Run Tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+python -m unittest discover -s tests -v
 ```

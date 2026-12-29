@@ -12,28 +12,29 @@ from pathlib import Path
 
 import psutil
 
-from clearspace.config import CATEGORIES, LARGE_FILE_BYTES_DEFAULT, categorize_extension
+from clearspace.config import CATEGORIES, DEFAULT_DRIVE, IS_MACOS, LARGE_FILE_BYTES_DEFAULT, categorize_extension
 from clearspace.models import DriveInfo, FileEntry, FolderStat, JunctionInfo, ScanProgress, ScanResult
 from clearspace.safety import is_protected_path, is_symlink_or_junction, normalize_path_key
 
 
-def get_drive_info(drive: str = "C:\\") -> DriveInfo:
-    """Return capacity/usage/free stats for the given drive using psutil."""
+def get_drive_info(drive: str | None = None) -> DriveInfo:
+    """Return capacity/usage/free stats for the given drive/volume using psutil."""
+    target = drive or DEFAULT_DRIVE
     try:
-        usage = psutil.disk_usage(drive)
+        usage = psutil.disk_usage(target)
         return DriveInfo(
-            mount=drive,
+            mount=target,
             total_bytes=int(usage.total),
             used_bytes=int(usage.used),
             free_bytes=int(usage.free),
             percent=float(usage.percent),
         )
     except OSError:
-        return DriveInfo(mount=drive, total_bytes=0, used_bytes=0, free_bytes=0, percent=0.0)
+        return DriveInfo(mount=target, total_bytes=0, used_bytes=0, free_bytes=0, percent=0.0)
 
 
 def list_drives() -> list[DriveInfo]:
-    """Return DriveInfo for all readable fixed/local disk partitions."""
+    """Return DriveInfo for all readable fixed/local disks (Windows drives or macOS volumes)."""
     drives: list[DriveInfo] = []
     seen: set[str] = set()
     try:
@@ -43,7 +44,12 @@ def list_drives() -> list[DriveInfo]:
 
     for part in partitions:
         mount = part.mountpoint
-        key = mount.upper().rstrip("\\/")
+        if IS_MACOS:
+            if mount.startswith("/System/Volumes/") or (part.fstype or "").lower() in {"devfs", "autofs", "nullfs"}:
+                continue
+            if mount != "/" and not mount.startswith("/Volumes/"):
+                continue
+        key = mount if IS_MACOS else mount.upper().rstrip("\\/")
         if key in seen:
             continue
         if "cdrom" in (part.opts or "").lower() or not part.fstype:
@@ -66,11 +72,11 @@ def list_drives() -> list[DriveInfo]:
             continue
 
     if not drives:
-        c_info = get_drive_info("C:\\")
-        if c_info.total_bytes > 0:
-            drives.append(c_info)
+        fallback = get_drive_info(DEFAULT_DRIVE)
+        if fallback.total_bytes > 0:
+            drives.append(fallback)
 
-    drives.sort(key=lambda d: d.mount.upper())
+    drives.sort(key=lambda d: (0 if d.mount == "/" else 1, d.mount.upper()))
     return drives
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-from clearspace.config import APP_NAME
+from clearspace.config import APP_NAME, IS_WINDOWS
 from clearspace.db import ClearSpaceDB
 from clearspace.webui.api import ClearSpaceAPI
 
@@ -70,8 +70,14 @@ def launch_webui(
         quarantine_dir=quarantine_dir,
         demo_dir=demo_dir,
     )
-    webview.start(
-        gui="edgechromium",
-        http_server=True,
-        debug=debug,
-    )
+    if IS_WINDOWS:
+        webview.start(
+            gui="edgechromium",
+            http_server=True,
+            debug=debug,
+        )
+    else:
+        webview.start(
+            http_server=True,
+            debug=debug,
+        )

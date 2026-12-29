@@ -754,12 +754,20 @@
           <input class="input" id="set-ignore-exts" type="text" placeholder=".lnk, .url, .crdownload, .part" />
         </div>
 
-        <div class="setting-row" style="border-bottom:0;padding-bottom:0">
+        <div class="setting-row">
           <div>
             <div class="setting-title">Persistent Scan Cache</div>
             <div class="setting-desc">ClearSpace saves your last scan in SQLite for instant startup.</div>
           </div>
           <button class="btn btn-danger-ghost btn-sm" id="btn-clear-cache">Clear Cache</button>
+        </div>
+
+        <div class="setting-row" style="border-bottom:0;padding-bottom:0">
+          <div>
+            <div class="setting-title">Updates</div>
+            <div class="setting-desc" id="update-status-text">Check GitHub Releases for newer Windows &amp; macOS builds.</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-check-updates">Check for Updates</button>
         </div>
       </div>
       <div class="modal-footer">

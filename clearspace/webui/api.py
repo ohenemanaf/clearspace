@@ -5,11 +5,14 @@ from __future__ import annotations
 import base64
 import ctypes
 import io
+import json
 import os
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
+import webbrowser
 import zipfile
 from collections import Counter
 from pathlib import Path
@@ -22,9 +25,15 @@ from clearspace.config import (
     APP_VERSION,
     CATEGORIES,
     DEFAULT_DEMO_DIR,
+    DEFAULT_DRIVE,
     DEFAULT_QUARANTINE_DIR,
+    EXPLORER_NAME,
+    GITHUB_REPO,
+    IS_MACOS,
+    IS_WINDOWS,
     LARGE_FILE_BYTES_DEFAULT,
     LARGE_FILE_BYTES_DEMO,
+    TRASH_NAME,
     format_bytes,
     format_timestamp,
 )
@@ -404,6 +413,13 @@ class ClearSpaceAPI:
         return {
             "app_name": APP_NAME,
             "app_version": APP_VERSION,
+            "platform_info": {
+                "os": "windows" if IS_WINDOWS else ("macos" if IS_MACOS else "linux"),
+                "trash_name": TRASH_NAME,
+                "explorer_name": EXPLORER_NAME,
+                "default_drive": DEFAULT_DRIVE,
+                "github_repo": GITHUB_REPO,
+            },
             "theme": self.get_theme(),
             "demo_mode": self.demo_mode,
             "demo_dir": str(self.demo_dir),
@@ -635,7 +651,7 @@ class ClearSpaceAPI:
             dup_bytes = sum(g.recoverable_bytes for g in dups)
             mode_label = "Demo Sandbox" if demo else "Computer"
             status_word = "cancelled" if scan_res.cancelled else "completed"
-            c_free = get_drive_info("C:\\").free_bytes
+            c_free = get_drive_info(DEFAULT_DRIVE).free_bytes
 
             self.db.save_scan_snapshot(
                 root_path=mode_label,
@@ -802,12 +818,20 @@ class ClearSpaceAPI:
         return self._launch_background("recovery_scan", "Analyzing recoverable space…", _worker)
 
     # -- View Data Providers --
-    def get_dashboard_data(self, drive_mount: str = "C:\\") -> dict[str, Any]:
+    def get_dashboard_data(self, drive_mount: str | None = None) -> dict[str, Any]:
+        target_mount = drive_mount or DEFAULT_DRIVE
         all_drives = list_drives()
         selected = next(
-            (d for d in all_drives if d.mount.upper().rstrip("\\/") == str(drive_mount).upper().rstrip("\\/")),
-            all_drives[0] if all_drives else get_drive_info("C:\\"),
+            (d for d in all_drives if d.mount.upper().rstrip("\\/") == str(target_mount).upper().rstrip("\\/")),
+            all_drives[0] if all_drives else get_drive_info(DEFAULT_DRIVE),
         )
+
+        def _drive_label(mount: str) -> str:
+            if mount == "/":
+                return "Macintosh HD" if IS_MACOS else "/"
+            if mount.startswith("/Volumes/"):
+                return mount.split("/Volumes/", 1)[1]
+            return mount.rstrip("\\")
         with self._state_lock:
             res = self.last_scan_result
             dups = list(self.duplicate_groups)
@@ -928,7 +952,7 @@ class ClearSpaceAPI:
             "drives": [
                 {
                     "mount": d.mount,
-                    "label": d.mount.rstrip("\\"),
+                    "label": _drive_label(d.mount),
                     "total_label": format_bytes(d.total_bytes),
                     "free_label": format_bytes(d.free_bytes),
                     "percent": round(d.percent, 1),
@@ -937,7 +961,7 @@ class ClearSpaceAPI:
             ],
             "drive": {
                 "mount": selected.mount,
-                "label": selected.mount.rstrip("\\"),
+                "label": _drive_label(selected.mount),
                 "total_bytes": selected.total_bytes,
                 "total_label": format_bytes(selected.total_bytes),
                 "used_bytes": selected.used_bytes,
@@ -1652,8 +1676,64 @@ class ClearSpaceAPI:
         try:
             if sys.platform == "win32":
                 os.startfile(str(p))  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", str(p)])
+            else:
+                subprocess.Popen(["xdg-open", str(p)])
             return {"ok": True}
         except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def check_for_updates(self) -> dict[str, Any]:
+        """Opt-in check against GitHub Releases API (never downloads or runs code automatically)."""
+        def _ver_tuple(v: str) -> tuple[int, ...]:
+            cleaned = v.strip().lstrip("vV").split("-")[0]
+            parts = []
+            for tok in cleaned.split("."):
+                try:
+                    parts.append(int(tok))
+                except ValueError:
+                    parts.append(0)
+            return tuple(parts)
+
+        url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+        req = urllib.request.Request(url, headers={"User-Agent": f"ClearSpace/{APP_VERSION}"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            tag = str(data.get("tag_name") or "").strip()
+            html_url = str(data.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases/latest")
+            update_avail = bool(tag) and (_ver_tuple(tag) > _ver_tuple(APP_VERSION))
+            return {
+                "ok": True,
+                "current_version": APP_VERSION,
+                "latest_version": tag.lstrip("vV") or APP_VERSION,
+                "update_available": update_avail,
+                "release_url": html_url,
+                "message": (
+                    f"Update available: v{tag.lstrip('vV')} (you have v{APP_VERSION})."
+                    if update_avail
+                    else f"You're on the latest version (v{APP_VERSION})."
+                ),
+            }
+        except Exception:
+            return {
+                "ok": False,
+                "current_version": APP_VERSION,
+                "latest_version": APP_VERSION,
+                "update_available": False,
+                "release_url": f"https://github.com/{GITHUB_REPO}/releases/latest",
+                "message": "Could not reach GitHub Releases right now (repo may be private or offline).",
+            }
+
+    def open_external_url(self, url: str) -> dict[str, Any]:
+        allowed_prefix = f"https://github.com/{GITHUB_REPO}"
+        if not str(url).startswith(allowed_prefix):
+            return {"ok": False, "error": "Blocked non-ClearSpace URL."}
+        try:
+            webbrowser.open(url)
+            return {"ok": True}
+        except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
     def global_search(self, query: str, limit: int = 12) -> dict[str, Any]:
@@ -1771,6 +1851,15 @@ class ClearSpaceAPI:
                     subprocess.Popen(["explorer", f"/select,{p}"])
                 elif p.parent.exists():
                     subprocess.Popen(["explorer", str(p.parent)])
+            elif sys.platform == "darwin":
+                if p.exists():
+                    subprocess.Popen(["open", "-R", str(p)])
+                elif p.parent.exists():
+                    subprocess.Popen(["open", str(p.parent)])
+            else:
+                target = p.parent if p.is_file() else p
+                if target.exists():
+                    subprocess.Popen(["xdg-open", str(target)])
             return {"ok": True}
         except OSError as exc:
             return {"ok": False, "error": str(exc)}

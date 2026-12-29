@@ -43,9 +43,27 @@ class TestWebUIAPI(unittest.TestCase):
         json.dumps(boot)
         self.assertTrue(boot["demo_mode"])
         self.assertEqual(boot["theme"], "Light")
+        self.assertIn("platform_info", boot)
+        self.assertIn(boot["platform_info"]["os"], ("windows", "macos", "linux"))
         res = self.api.set_theme("Dark")
         self.assertTrue(res["ok"])
         self.assertEqual(self.api.get_theme(), "Dark")
+
+    def test_check_for_updates_mocked(self) -> None:
+        import io
+        fake_resp = io.BytesIO(json.dumps({
+            "tag_name": "v9.9.9",
+            "html_url": "https://github.com/ohenemanaf/clearspace/releases/tag/v9.9.9",
+        }).encode("utf-8"))
+        fake_resp.__enter__ = lambda s: s
+        fake_resp.__exit__ = lambda *args: False
+        with patch("urllib.request.urlopen", return_value=fake_resp):
+            upd = self.api.check_for_updates()
+        self.assertTrue(upd["ok"])
+        self.assertTrue(upd["update_available"])
+        self.assertEqual(upd["latest_version"], "9.9.9")
+        blocked = self.api.open_external_url("https://example.com/bad")
+        self.assertFalse(blocked["ok"])
 
     def test_full_scan_analyzer_duplicates_and_recovery(self) -> None:
         started = self.api.start_full_scan()
